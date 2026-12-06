@@ -1,0 +1,19 @@
+# JobsHub
+Personal job-search app. Single user, runs locally. Current scope: see SPEC.md (source of truth).
+
+## Layout (side by side, never nested)
+- `client/`: React + TypeScript + Vite + React Router. Tests: Vitest + React Testing Library. Port 3000.
+- `server/`: Python + FastAPI, managed with uv. Tests: pytest. Port 1989.
+
+## Commands
+- server (run from `server/`): `uv run fastapi dev app/main.py --port 1989` · `uv run pytest` · `uv run ruff check . && uv run ruff format .`
+- client (run from `client/`): `npm run dev` · `npm test` · `npm run lint`
+
+## Rules
+- Every behavior change gets unit tests in that side's own tests dir.
+- Mock external APIs in tests; never hit the network.
+- Secrets go in `.env` (gitignored). Never hardcode keys or allowed origins.
+- Python: type hints everywhere. TS: strict mode.
+- Don't build beyond the current SPEC.md milestone. Ask if unclear.
+- After Milestone 1: work on a feature branch and open a PR. Never commit to main.
+- The user is learning: explain non-obvious decisions briefly.
