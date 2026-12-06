@@ -4,6 +4,14 @@
 A local, single-user app where I can create a profile (city, target job title,
 years of experience) and land on a main page. Job listings come in Milestone 2.
 
+## Status
+- Client pages built against **mock data** (`client/src/api/profile.ts`).
+- Deferred to later PRs: client tests, Vite `/api` proxy, connecting to the real server, database.
+
+## Tooling
+- Client lint: ESLint (typescript-eslint). TypeScript pinned to **6.0.3** because
+  typescript-eslint does not support TypeScript 7 yet. Revisit when it does.
+
 ## Ports
 - client: 3000 (Vite dev server)
 - server: 1989 (FastAPI)
@@ -24,7 +32,8 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
 - KNOWN GAP: should eventually say "No profile found. Create an account."
 
 ### Create Account form
-- **City**: dropdown of ~20 major world cities, hardcoded in the client, stored as a plain string (e.g. "Tokyo, Japan").
+- **City**: dropdown, hardcoded in the client (`client/src/cities.ts`), stored as a plain string.
+  For now the only option is "Vancouver, Canada".
 - **Target job title**: free-text input, required, 2–100 chars.
 - **Years of experience**: integer 0–50, required.
 - Client-side validation with inline errors; the server validates too.
@@ -36,8 +45,8 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
 
 ### Shared components
 - `Button`: presentational only (children, onClick, disabled, type).
-- `ErrorMessage`: optional `message` prop, defaults to generic text
-  ("Something went wrong. Please try again."); renders with `role="alert"`.
+- `ErrorMessage`: optional `message` prop, defaults to "There was an error"; renders with `role="alert"`.
+  For now, every error (API and form validation) uses this default text.
 - The parent component owns error state and decides the message. The client maps
   HTTP status codes to friendly text; it never displays raw server error text.
 
@@ -64,7 +73,7 @@ Real auth, multiple users/usernames, job fetching, deployment, visual polish.
 - [ ] Sign in with no profile → generic error under the Sign in button
 - [ ] Unknown URL → 404 page
 - [ ] Invalid form input → inline errors, nothing saved
-- [ ] `pytest`, `ruff`, `vitest`, `eslint` all pass
+- [ ] `pytest`, `ruff`, `eslint`, `tsc` all pass (`vitest` once client tests are added)
 
 ## Future notes
 - Prod: FastAPI serves `client/dist` with SPA fallback; unknown `/api/*` → JSON 404 (not index.html).
