@@ -1,49 +1,29 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Navigate } from 'react-router'
 
-import { ApiError, getProfile, type Profile } from '../api/profile'
+import { isNotFoundError, useGetProfileQuery } from '../api/api'
 import { ErrorMessage } from '../components/ErrorMessage'
 
 export function HomePage() {
-  const navigate = useNavigate()
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [hasError, setHasError] = useState(false)
+  // RTK Query fetches on mount, caches the result, and tracks loading/error state.
+  // It also ignores results after unmount, so no useEffect cleanup flag is needed.
+  const { data: profile, error, isLoading } = useGetProfileQuery()
 
-  useEffect(() => {
-    // Ignore results that arrive after this component unmounts (or after React
-    // StrictMode's dev-only double-run of effects), so we never set stale state.
-    let ignore = false
-
-    getProfile()
-      .then((p) => {
-        if (!ignore) setProfile(p)
-      })
-      .catch((error: unknown) => {
-        if (ignore) return
-        if (error instanceof ApiError && error.status === 404) {
-          navigate('/', { replace: true }) // SPEC: no profile → back to landing
-        } else {
-          setHasError(true)
-        }
-      })
-
-    return () => {
-      ignore = true
-    }
-  }, [navigate])
-
-  if (hasError) {
+  if (isLoading) {
     return (
       <main className="page">
-        <ErrorMessage />
+        <p>Loading…</p>
       </main>
     )
   }
 
-  if (profile === null) {
+  if (isNotFoundError(error)) {
+    return <Navigate to="/" replace /> // SPEC: no profile → back to landing
+  }
+
+  if (error || !profile) {
     return (
       <main className="page">
-        <p>Loading…</p>
+        <ErrorMessage />
       </main>
     )
   }

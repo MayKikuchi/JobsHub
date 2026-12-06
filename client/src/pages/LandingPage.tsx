@@ -1,25 +1,23 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { getProfile } from '../api/profile'
+import { useLazyGetProfileQuery } from '../api/api'
 import { Button } from '../components/Button'
 import { ErrorMessage } from '../components/ErrorMessage'
 
 export function LandingPage() {
   const navigate = useNavigate()
-  const [isSigningIn, setIsSigningIn] = useState(false)
-  const [hasError, setHasError] = useState(false)
+  // Lazy query: runs when we call `checkProfile()`, not on render. RTK Query tracks
+  // loading/error state for us, replacing the old useState flags.
+  const [checkProfile, { isFetching: isSigningIn, isError }] = useLazyGetProfileQuery()
 
   async function handleSignIn() {
-    setIsSigningIn(true)
-    setHasError(false)
     try {
-      await getProfile()
+      // unwrap() returns the data, or throws if the request failed.
+      await checkProfile().unwrap()
       navigate('/home')
     } catch {
+      // Error is shown via `isError` below.
       // KNOWN GAP (SPEC.md): should eventually say "No profile found. Create an account."
-      setHasError(true)
-      setIsSigningIn(false)
     }
   }
 
@@ -34,7 +32,7 @@ export function LandingPage() {
           Create account
         </Button>
       </div>
-      {hasError && <ErrorMessage />}
+      {isError && <ErrorMessage />}
     </main>
   )
 }
