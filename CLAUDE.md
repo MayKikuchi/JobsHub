@@ -15,5 +15,5 @@ Personal job-search app. Single user, runs locally. Current scope: see SPEC.md (
 - Secrets go in `.env` (gitignored). Never hardcode keys or allowed origins.
 - Python: type hints everywhere. TS: strict mode.
 - Don't build beyond the current SPEC.md milestone. Ask if unclear.
-- After Milestone 1: work on a feature branch and open a PR. Never commit to main.
+- Every change goes on a feature branch with a PR (use .github/pull_request_template.md). Never commit to main.
 - The user is learning: explain non-obvious decisions briefly.
