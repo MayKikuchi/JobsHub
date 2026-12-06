@@ -1,15 +1,14 @@
+import Alert from '@mui/material/Alert'
+
+import { DEFAULT_ERROR_MESSAGE } from '../messages'
+
 type ErrorMessageProps = {
   message?: string
-  id?: string
 }
 
-const DEFAULT_ERROR_MESSAGE = 'There was an error'
-
-// Displays an error. The parent decides when to show it and (later) which message.
-export function ErrorMessage({ message = DEFAULT_ERROR_MESSAGE, id }: ErrorMessageProps) {
-  return (
-    <p className="error-message" role="alert" id={id}>
-      {message}
-    </p>
-  )
+// Page/action-level error. The parent decides when to show it and (later) which message.
+// MUI Alert renders with role="alert" so screen readers announce it.
+// (Form field errors use TextField's `error` + `helperText` instead.)
+export function ErrorMessage({ message = DEFAULT_ERROR_MESSAGE }: ErrorMessageProps) {
+  return <Alert severity="error">{message}</Alert>
 }
