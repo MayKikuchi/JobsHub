@@ -9,6 +9,9 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
 - Deferred to later PRs: client tests, Vite `/api` proxy, connecting to the real server, database.
 
 ## Tooling
+- UI: Material UI (MUI) components following Material Design guidelines, themed in
+  `client/src/theme.ts` with the "olive garden feast" palette (606C38, 283618, FEFAE0, DDA15E, BC6C25).
+  Colors come from the theme only; no hex values in components. Text must meet WCAG AA contrast.
 - Client state/data: Redux Toolkit. Server data goes through RTK Query (`client/src/api/api.ts`);
   `createSlice` only for client-only state (none yet).
 - Client lint: ESLint (typescript-eslint). TypeScript pinned to **6.0.3** because
@@ -46,9 +49,12 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
 - If no profile exists (e.g. navigating to `/home` directly), redirect to `/`.
 
 ### Shared components
-- `Button`: presentational only (children, onClick, disabled, type).
-- `ErrorMessage`: optional `message` prop, defaults to "There was an error"; renders with `role="alert"`.
-  For now, every error (API and form validation) uses this default text.
+- Buttons: MUI `Button` directly (no wrapper). Loading states use its `loading` prop.
+- `ErrorMessage`: page/action-level errors, rendered as an MUI `Alert` (`role="alert"`); optional `message`
+  prop defaulting to "There was an error" (`client/src/messages.ts`).
+- Form field errors: MUI `TextField` `error` + `helperText` (same default text).
+- `PageContainer`: shared page layout (MUI `Container`).
+- For now, every error (API and form validation) uses the default text.
 - The parent component owns error state and decides the message. The client maps
   HTTP status codes to friendly text; it never displays raw server error text.
 
@@ -67,7 +73,7 @@ TBD. To be explored together. Plan: SQLAlchemy ORM + Alembic migrations so the
 DB engine can be swapped (e.g. SQLite → Postgres) cheaply.
 
 ## Out of scope (Milestone 1)
-Real auth, multiple users/usernames, job fetching, deployment, visual polish.
+Real auth, multiple users/usernames, job fetching, deployment, custom design beyond the MUI theme.
 
 ## Acceptance criteria
 - [ ] Create account → profile saved in DB → lands on `/home` showing it
@@ -81,4 +87,7 @@ Real auth, multiple users/usernames, job fetching, deployment, visual polish.
 - Prod: FastAPI serves `client/dist` with SPA fallback; unknown `/api/*` → JSON 404 (not index.html).
 - Job titles: when fetching jobs, show postings without YOE if the title matches the target
   role family (e.g. "Software Engineer II", "Senior Software Developer").
-- Multi-user (usernames) deferred.
+- Multi-user (usernames) deferred. Plan: `getProfile(username)` (cached per username). Decide later: where sign-in
+  takes the username, how the signed-in user persists, username rules. On sign-out, reset the RTK Query cache
+  (`api.util.resetApiState()`) so the next user never sees the previous user's cached data.
+- Bundle size: the production JS bundle is ~580 kB (MUI); consider code-splitting routes if it grows.
