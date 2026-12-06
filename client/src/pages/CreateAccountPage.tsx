@@ -1,10 +1,16 @@
+import Button from '@mui/material/Button'
+import MenuItem from '@mui/material/MenuItem'
+import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
+import Typography from '@mui/material/Typography'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useSaveProfileMutation, type ProfileInput } from '../api/api'
 import { CITIES } from '../cities'
-import { Button } from '../components/Button'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { PageContainer } from '../components/PageContainer'
+import { DEFAULT_ERROR_MESSAGE } from '../messages'
 
 type FieldErrors = {
   city?: boolean
@@ -32,13 +38,16 @@ function validate(
   return { input: { city, job_title: trimmedTitle, years_experience: years } }
 }
 
+// MUI TextField shows field errors via `error` (red styling + aria-invalid) and `helperText`.
+const errorText = (hasError: boolean | undefined) => (hasError ? DEFAULT_ERROR_MESSAGE : undefined)
+
 export function CreateAccountPage() {
   const navigate = useNavigate()
   const [city, setCity] = useState('')
   const [jobTitle, setJobTitle] = useState('')
   const [yearsExperience, setYearsExperience] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  // Mutation hook: returns a trigger function plus request state (replaces useState flags).
+  // Mutation hook: returns a trigger function plus request state.
   const [saveProfile, { isLoading: isSubmitting, isError: hasSubmitError }] =
     useSaveProfileMutation()
 
@@ -61,59 +70,57 @@ export function CreateAccountPage() {
   }
 
   return (
-    <main className="page">
-      <h1>Create account</h1>
-      <form className="form" onSubmit={handleSubmit} noValidate>
-        <label className="field">
-          <span>City</span>
-          <select
+    <PageContainer>
+      <Stack spacing={3}>
+        <Typography variant="h4" component="h1" color="primary.dark">
+          Create account
+        </Typography>
+        <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>
+          <TextField
+            select
+            label="City"
             value={city}
             onChange={(e) => setCity(e.target.value)}
-            aria-invalid={fieldErrors.city}
-            aria-describedby={fieldErrors.city ? 'city-error' : undefined}
+            error={fieldErrors.city}
+            helperText={errorText(fieldErrors.city)}
+            required
+            fullWidth
           >
-            <option value="">Select a city</option>
             {CITIES.map((c) => (
-              <option key={c} value={c}>
+              <MenuItem key={c} value={c}>
                 {c}
-              </option>
+              </MenuItem>
             ))}
-          </select>
-        </label>
-        {fieldErrors.city && <ErrorMessage id="city-error" />}
+          </TextField>
 
-        <label className="field">
-          <span>Target job title</span>
-          <input
-            type="text"
+          <TextField
+            label="Target job title"
             value={jobTitle}
             onChange={(e) => setJobTitle(e.target.value)}
-            aria-invalid={fieldErrors.jobTitle}
-            aria-describedby={fieldErrors.jobTitle ? 'job-title-error' : undefined}
+            error={fieldErrors.jobTitle}
+            helperText={errorText(fieldErrors.jobTitle)}
+            required
+            fullWidth
           />
-        </label>
-        {fieldErrors.jobTitle && <ErrorMessage id="job-title-error" />}
 
-        <label className="field">
-          <span>Years of experience</span>
-          <input
+          <TextField
+            label="Years of experience"
             type="number"
-            min={0}
-            max={50}
-            step={1}
             value={yearsExperience}
             onChange={(e) => setYearsExperience(e.target.value)}
-            aria-invalid={fieldErrors.yearsExperience}
-            aria-describedby={fieldErrors.yearsExperience ? 'years-error' : undefined}
+            error={fieldErrors.yearsExperience}
+            helperText={errorText(fieldErrors.yearsExperience)}
+            slotProps={{ htmlInput: { min: 0, max: 50, step: 1 } }}
+            required
+            fullWidth
           />
-        </label>
-        {fieldErrors.yearsExperience && <ErrorMessage id="years-error" />}
 
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Creating…' : 'Create account'}
-        </Button>
-        {hasSubmitError && <ErrorMessage />}
-      </form>
-    </main>
+          <Button type="submit" variant="contained" loading={isSubmitting}>
+            Create account
+          </Button>
+          {hasSubmitError && <ErrorMessage />}
+        </Stack>
+      </Stack>
+    </PageContainer>
   )
 }
