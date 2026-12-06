@@ -1,0 +1,16 @@
+{
+  // TypeScript: use the project's TypeScript (6.0.3) instead of VS Code's bundled version,
+  // so the editor and `npm run typecheck` agree.
+  "typescript.tsdk": "client/node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+
+  // Python: use the uv-managed virtualenv, and resolve `from app...` imports from server/.
+  "python.defaultInterpreterPath": "${workspaceFolder}/server/.venv/bin/python",
+  "python.analysis.extraPaths": ["server"],
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  },
+
+  // ESLint: the config lives in client/, not the repo root.
+  "eslint.workingDirectories": ["client"]
+}

@@ -1,6 +1,9 @@
 # OS / editor
 .DS_Store
-.vscode/
+# Shared VS Code workspace config is committed; personal files are not.
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 
 # Secrets
