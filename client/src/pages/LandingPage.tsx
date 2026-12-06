@@ -1,13 +1,15 @@
+import Button from '@mui/material/Button'
+import Stack from '@mui/material/Stack'
+import Typography from '@mui/material/Typography'
 import { useNavigate } from 'react-router'
 
 import { useLazyGetProfileQuery } from '../api/api'
-import { Button } from '../components/Button'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { PageContainer } from '../components/PageContainer'
 
 export function LandingPage() {
   const navigate = useNavigate()
-  // Lazy query: runs when we call `checkProfile()`, not on render. RTK Query tracks
-  // loading/error state for us, replacing the old useState flags.
+  // Lazy query: runs when we call `checkProfile()`, not on render.
   const [checkProfile, { isFetching: isSigningIn, isError }] = useLazyGetProfileQuery()
 
   async function handleSignIn() {
@@ -22,17 +24,26 @@ export function LandingPage() {
   }
 
   return (
-    <main className="page">
-      <h1>JobsHub</h1>
-      <div className="actions">
-        <Button onClick={handleSignIn} disabled={isSigningIn}>
-          {isSigningIn ? 'Signing in…' : 'Sign in'}
-        </Button>
-        <Button onClick={() => navigate('/create-account')} disabled={isSigningIn}>
-          Create account
-        </Button>
-      </div>
-      {isError && <ErrorMessage />}
-    </main>
+    <PageContainer>
+      <Stack spacing={3}>
+        <Typography variant="h3" component="h1" color="primary.dark">
+          JobsHub
+        </Typography>
+        <Stack direction="row" spacing={2}>
+          {/* Material emphasis: one high-emphasis (contained) action, others medium (outlined). */}
+          <Button variant="contained" onClick={handleSignIn} loading={isSigningIn}>
+            Sign in
+          </Button>
+          <Button
+            variant="outlined"
+            onClick={() => navigate('/create-account')}
+            disabled={isSigningIn}
+          >
+            Create account
+          </Button>
+        </Stack>
+        {isError && <ErrorMessage />}
+      </Stack>
+    </PageContainer>
   )
 }
