@@ -5,10 +5,12 @@ A local, single-user app where I can create a profile (city, target job title,
 years of experience) and land on a main page. Job listings come in Milestone 2.
 
 ## Status
-- Client pages built against **mock data** (`client/src/api/profile.ts`).
+- Client pages built against **mock data** in the RTK Query API slice (`client/src/api/api.ts`).
 - Deferred to later PRs: client tests, Vite `/api` proxy, connecting to the real server, database.
 
 ## Tooling
+- Client state/data: Redux Toolkit. Server data goes through RTK Query (`client/src/api/api.ts`);
+  `createSlice` only for client-only state (none yet).
 - Client lint: ESLint (typescript-eslint). TypeScript pinned to **6.0.3** because
   typescript-eslint does not support TypeScript 7 yet. Revisit when it does.
 
