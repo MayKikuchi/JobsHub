@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 
-import { saveProfile, type ProfileInput } from '../api/profile'
+import { useSaveProfileMutation, type ProfileInput } from '../api/api'
 import { CITIES } from '../cities'
 import { Button } from '../components/Button'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -38,12 +38,12 @@ export function CreateAccountPage() {
   const [jobTitle, setJobTitle] = useState('')
   const [yearsExperience, setYearsExperience] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [hasSubmitError, setHasSubmitError] = useState(false)
+  // Mutation hook: returns a trigger function plus request state (replaces useState flags).
+  const [saveProfile, { isLoading: isSubmitting, isError: hasSubmitError }] =
+    useSaveProfileMutation()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setHasSubmitError(false)
 
     const result = validate(city, jobTitle, yearsExperience)
     if ('errors' in result) {
@@ -52,13 +52,11 @@ export function CreateAccountPage() {
     }
     setFieldErrors({})
 
-    setIsSubmitting(true)
     try {
-      await saveProfile(result.input)
+      await saveProfile(result.input).unwrap()
       navigate('/home')
     } catch {
-      setHasSubmitError(true)
-      setIsSubmitting(false)
+      // Error is shown via `hasSubmitError` below.
     }
   }
 
