@@ -7,7 +7,7 @@ Personal job-search app. Single user, runs locally. Current scope: see SPEC.md (
 
 ## Commands
 - server (run from `server/`): `uv run fastapi dev app/main.py --port 1989` · `uv run pytest` · `uv run ruff check . && uv run ruff format .`
-- client (run from `client/`): `npm run dev` · `npm test` · `npm run lint`
+- client (run from `client/`): `npm run dev` · `npm run typecheck` · `npm run lint` · `npm run build` (tests not set up yet)
 
 ## Rules
 - Every behavior change gets unit tests in that side's own tests dir.
