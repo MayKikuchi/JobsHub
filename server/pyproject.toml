@@ -1,0 +1,24 @@
+[project]
+name = "jobshub-server"
+version = "0.1.0"
+description = "JobsHub API server"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi[standard]>=0.165.2",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
