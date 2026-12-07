@@ -1,0 +1,17 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+SERVER_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    """App configuration, read from environment variables or server/.env."""
+
+    model_config = SettingsConfigDict(env_file=SERVER_DIR / ".env", extra="ignore")
+
+    database_url: str
+    test_database_url: str | None = None
+
+
+settings = Settings()  # type: ignore[call-arg]  # values come from the environment

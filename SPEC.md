@@ -5,8 +5,9 @@ A local, single-user app where I can create a profile (city, target job title,
 years of experience) and land on a main page. Job listings come in Milestone 2.
 
 ## Status
-- Client pages built against **mock data** in the RTK Query API slice (`client/src/api/api.ts`).
-- Deferred to later PRs: client tests, Vite `/api` proxy, connecting to the real server, database.
+- Profile is fully connected: client → Vite proxy → FastAPI → PostgreSQL 18 (`jobshub_dev`).
+- Server: SQLAlchemy 2 + Alembic migrations; pytest runs against `jobshub_test` (each test rolled back).
+- Deferred: client tests (Vitest + React Testing Library).
 
 ## Tooling
 - UI: Material UI (MUI) components following Material Design guidelines, themed in
@@ -69,8 +70,9 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
 `profile`: id, city, job_title, years_experience, created_at, updated_at
 
 ## Database
-TBD. To be explored together. Plan: SQLAlchemy ORM + Alembic migrations so the
-DB engine can be swapped (e.g. SQLite → Postgres) cheaply.
+PostgreSQL 18 (Homebrew), app role `jobshub` (non-superuser). Databases: `jobshub_dev` (app),
+`jobshub_test` (pytest). Config via `server/.env` (`DATABASE_URL`, `TEST_DATABASE_URL`).
+Timestamps are `timestamptz`, sessions use UTC.
 
 ## Out of scope (Milestone 1)
 Real auth, multiple users/usernames, job fetching, deployment, custom design beyond the MUI theme.
