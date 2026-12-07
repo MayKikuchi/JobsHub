@@ -23,6 +23,7 @@ import {
   type JobStatus,
 } from '../api/api'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { JobDocumentsSection } from '../components/JobDocumentsSection'
 import { PageContainer } from '../components/PageContainer'
 import { formatDate, JOB_STATUSES } from '../jobStatus'
 
@@ -159,6 +160,8 @@ export function JobDetailPage() {
         </Stack>
 
         <NotesEditor key={job.id} job={job} />
+
+        <JobDocumentsSection jobId={job.id} />
 
         <Box>
           <Typography variant="h5" component="h2" color="primary.dark" gutterBottom>

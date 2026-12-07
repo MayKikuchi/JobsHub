@@ -1,10 +1,12 @@
 from fastapi import FastAPI
 
-from app.routers import jobs, profile
+from app.routers import documents, jobs, profile, resume
 
 app = FastAPI(title="JobsHub API")
 app.include_router(profile.router)
 app.include_router(jobs.router)
+app.include_router(resume.router)
+app.include_router(documents.router)
 
 
 @app.get("/api/health")

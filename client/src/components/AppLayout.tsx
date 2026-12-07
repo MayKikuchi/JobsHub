@@ -45,6 +45,9 @@ export function AppLayout() {
           <Button color="inherit" component={RouterLink} to="/home">
             Jobs
           </Button>
+          <Button color="inherit" component={RouterLink} to="/resume">
+            Resume
+          </Button>
         </Toolbar>
       </AppBar>
       <Outlet />
