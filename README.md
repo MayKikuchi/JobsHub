@@ -24,7 +24,7 @@ cd client && npm run dev            # http://localhost:3000
 ```
 
 ## Using it to apply
-1. **Resume** page: upload your current resume (PDF/DOCX). Check the preview; fix anything in
+1. Profile menu (avatar, top right) → **Resume**: upload your current resume (PDF/DOCX). Check the preview; fix anything in
    the JSON editor; add extra true facts under "Additional context".
 2. Save jobs with the Chrome extension (or **Add job**).
 3. On a job's page, click **Generate tailored resume & cover letter**. Review the PDFs and the

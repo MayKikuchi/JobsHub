@@ -39,7 +39,15 @@ function formatSize(bytes: number) {
   return bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`
 }
 
-function GenerateButton({ jobId, label, confirm }: { jobId: number; label: string; confirm?: boolean }) {
+function GenerateButton({
+  jobId,
+  label,
+  confirm,
+}: {
+  jobId: number
+  label: string
+  confirm?: boolean
+}) {
   const [generate, { isLoading, error }] = useGenerateJobDocumentsMutation()
   const [confirmOpen, setConfirmOpen] = useState(false)
 
@@ -62,7 +70,9 @@ function GenerateButton({ jobId, label, confirm }: { jobId: number; label: strin
       {error && <ErrorMessage message={errorDetail(error)} />}
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <DialogTitle>Regenerate documents?</DialogTitle>
-        <DialogContent>This replaces the current resume and cover letter, including your edits.</DialogContent>
+        <DialogContent>
+          This replaces the current resume and cover letter, including your edits.
+        </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
           <Button
@@ -149,7 +159,13 @@ function DocumentsView({ jobId, docs }: { jobId: number; docs: JobDocuments }) {
             <Chip key={`m-${k}`} label={k} color="primary" size="small" />
           ))}
           {docs.keyword_report.missing.map((k) => (
-            <Chip key={`x-${k}`} label={k} variant="outlined" size="small" title="Not in your material, so not added" />
+            <Chip
+              key={`x-${k}`}
+              label={k}
+              variant="outlined"
+              size="small"
+              title="Not in your material, so not added"
+            />
           ))}
         </Stack>
         {docs.notes && (
@@ -206,7 +222,7 @@ export function JobDocumentsSection({ jobId }: { jobId: number }) {
       {isNotFoundError(error) &&
         (isNotFoundError(resumeError) ? (
           <Typography>
-            <Link component={RouterLink} to="/resume">
+            <Link component={RouterLink} to="/settings?tab=resume">
               Upload your resume
             </Link>{' '}
             first, then come back to generate a tailored resume and cover letter.
