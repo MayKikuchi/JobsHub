@@ -19,10 +19,9 @@ import {
   type MasterResume,
   type ResumeData,
 } from '../api/api'
-import { ErrorMessage } from '../components/ErrorMessage'
-import { JsonEditor } from '../components/JsonEditor'
-import { PageContainer } from '../components/PageContainer'
-import { PdfPreview } from '../components/PdfPreview'
+import { ErrorMessage } from './ErrorMessage'
+import { JsonEditor } from './JsonEditor'
+import { PdfPreview } from './PdfPreview'
 
 function UploadButton({ label }: { label: string }) {
   const input = useRef<HTMLInputElement>(null)
@@ -92,44 +91,42 @@ function MasterResumeEditor({ master }: { master: MasterResume }) {
   )
 }
 
-export function ResumePage() {
+export function ResumeSection() {
   const { data: master, error, isLoading } = useGetResumeQuery()
 
   return (
-    <PageContainer maxWidth="md">
-      <Stack spacing={3}>
-        <Box>
-          <Typography variant="h4" component="h1" color="primary.dark">
-            Master resume
-          </Typography>
-          <Typography color="text.secondary">
-            Every tailored resume and cover letter is built from this. Upload your current resume
-            (PDF or DOCX), check the preview, and fix anything the import got wrong.
-          </Typography>
-        </Box>
+    <Stack spacing={3}>
+      <Box>
+        <Typography variant="h5" component="h2" color="primary.dark">
+          Master resume
+        </Typography>
+        <Typography color="text.secondary">
+          Every tailored resume and cover letter is built from this. Upload your current resume (PDF
+          or DOCX), check the preview, and fix anything the import got wrong.
+        </Typography>
+      </Box>
 
-        {isLoading && <CircularProgress aria-label="Loading resume" />}
-        {error && !isNotFoundError(error) && <ErrorMessage />}
+      {isLoading && <CircularProgress aria-label="Loading resume" />}
+      {error && !isNotFoundError(error) && <ErrorMessage />}
 
-        {isNotFoundError(error) && <UploadButton label="Upload resume" />}
+      {isNotFoundError(error) && <UploadButton label="Upload resume" />}
 
-        {master && (
-          <>
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-              <UploadButton label="Replace with new upload" />
-              <Typography variant="body2" color="text.secondary">
-                From {master.source_filename || 'manual edits'}
-              </Typography>
-            </Stack>
-            {/* key = remount editor when the server copy changes (e.g. after a new upload) */}
-            <MasterResumeEditor key={master.updated_at} master={master} />
-            <PdfPreview
-              src={`/api/resume/preview.pdf?v=${encodeURIComponent(master.updated_at)}`}
-              title="Master resume preview"
-            />
-          </>
-        )}
-      </Stack>
-    </PageContainer>
+      {master && (
+        <>
+          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+            <UploadButton label="Replace with new upload" />
+            <Typography variant="body2" color="text.secondary">
+              From {master.source_filename || 'manual edits'}
+            </Typography>
+          </Stack>
+          {/* key = remount editor when the server copy changes (e.g. after a new upload) */}
+          <MasterResumeEditor key={master.updated_at} master={master} />
+          <PdfPreview
+            src={`/api/resume/preview.pdf?v=${encodeURIComponent(master.updated_at)}`}
+            title="Master resume preview"
+          />
+        </>
+      )}
+    </Stack>
   )
 }

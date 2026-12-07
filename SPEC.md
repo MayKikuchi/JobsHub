@@ -18,6 +18,8 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
   standard headings, real text) → PDF via tectonic, plus DOCX and job_description.md. All files are
   stored in Postgres (`document_file`), previewed in the job page, downloadable individually
   (Name_Resume.pdf) or as a zip folder. Edits re-render the files.
+- Profile menu: avatar (resume initials) at the top right → Profile & settings (`/settings?tab=profile`, edit
+  city/title/YOE), Resume (`/settings?tab=resume`; `/resume` redirects), Sign out (clears the RTK Query cache).
 - Deferred: client tests (Vitest + React Testing Library).
 
 ## Tooling
