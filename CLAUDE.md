@@ -3,6 +3,7 @@ Personal job-search app. Single user, runs locally. Current scope: see SPEC.md (
 
 ## Layout (side by side, never nested)
 - `client/`: React + TypeScript + Vite + React Router + Redux Toolkit + Material UI (MUI). Tests: Vitest + React Testing Library. Port 3000.
+- `extension/`: Chrome extension (Manifest V3, plain JS, no build). Popup reads the active tab via `extract.js` and POSTs to `/api/jobs`.
 - `server/`: Python + FastAPI, managed with uv. Tests: pytest. Port 1989.
 
 ## Commands
