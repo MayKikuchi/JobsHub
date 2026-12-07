@@ -1,6 +1,8 @@
 # JobsHub Saver (Chrome extension)
 
 Saves the job posting you're viewing to your local JobsHub (server must be running on :1989).
+Jobs are saved to whoever is **signed in to the JobsHub web app** in this Chrome profile; if nobody is,
+the extension says "Sign in to JobsHub first" with a link.
 
 ## Install (once)
 1. Open `chrome://extensions` and turn on **Developer mode** (top right).

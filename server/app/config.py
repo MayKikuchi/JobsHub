@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     # Claude API (resume parsing + tailoring). Get a key at https://console.anthropic.com
     anthropic_api_key: str | None = None
     claude_model: str = "claude-opus-5-5"
+    # Send the session cookie only over HTTPS (enable when hosted).
+    cookie_secure: bool = False
 
 
 settings = Settings()  # type: ignore[call-arg]  # values come from the environment

@@ -15,7 +15,14 @@ import { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Navigate, Outlet, Link as RouterLink, useNavigate } from 'react-router'
 
-import { api, isNotFoundError, useGetProfileQuery, useGetResumeQuery } from '../api/api'
+import {
+  api,
+  isUnauthorizedError,
+  useGetMeQuery,
+  useGetProfileQuery,
+  useGetResumeQuery,
+  useLogoutMutation,
+} from '../api/api'
 import { ErrorMessage } from './ErrorMessage'
 import { PageContainer } from './PageContainer'
 
@@ -25,12 +32,13 @@ function initials(name: string | undefined): string {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 }
 
-function ProfileMenu({ jobTitle }: { jobTitle: string }) {
+function ProfileMenu({ username, jobTitle }: { username: string; jobTitle: string }) {
   const navigate = useNavigate()
   const dispatch = useDispatch()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const { data: resume } = useGetResumeQuery()
-  const name = resume?.data.name
+  const [logout] = useLogoutMutation()
+  const name = resume?.data.name || username
   const go = (to: string) => {
     setAnchor(null)
     navigate(to)
@@ -62,7 +70,7 @@ function ProfileMenu({ jobTitle }: { jobTitle: string }) {
         <Box sx={{ px: 2, py: 1 }}>
           <Typography sx={{ fontWeight: 600 }}>{name || 'Your profile'}</Typography>
           <Typography variant="body2" color="text.secondary">
-            {jobTitle}
+            @{username} · {jobTitle}
           </Typography>
         </Box>
         <Divider />
@@ -74,10 +82,14 @@ function ProfileMenu({ jobTitle }: { jobTitle: string }) {
         </MenuItem>
         <Divider />
         <MenuItem
-          onClick={() => {
+          onClick={async () => {
             setAnchor(null)
-            dispatch(api.util.resetApiState()) // clear cached data on sign-out
-            navigate('/')
+            try {
+              await logout().unwrap()
+            } finally {
+              dispatch(api.util.resetApiState()) // never show this user's cached data to the next
+              navigate('/')
+            }
           }}
         >
           <ListItemText>Sign out</ListItemText>
@@ -87,19 +99,23 @@ function ProfileMenu({ jobTitle }: { jobTitle: string }) {
   )
 }
 
-// Layout for signed-in pages: app bar + page content. Redirects to / if no profile exists.
+// Layout for signed-in pages: app bar + page content. Redirects to /sign-in if not signed in.
 export function AppLayout() {
-  const { data: profile, error, isLoading } = useGetProfileQuery()
+  const { data: me, error: meError, isLoading: meLoading } = useGetMeQuery()
+  const { data: profile, error, isLoading } = useGetProfileQuery(undefined, { skip: !me })
 
-  if (isLoading) {
+  if (meLoading || isLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', mt: 10 }}>
         <CircularProgress aria-label="Loading" />
       </Box>
     )
   }
-  if (isNotFoundError(error)) return <Navigate to="/" replace />
-  if (error) {
+  // Not signed in (no or expired session) → sign-in page.
+  if (isUnauthorizedError(meError) || isUnauthorizedError(error)) {
+    return <Navigate to="/sign-in" replace />
+  }
+  if (meError || error || !me) {
     return (
       <PageContainer>
         <ErrorMessage />
@@ -122,7 +138,7 @@ export function AppLayout() {
           <Button color="inherit" component={RouterLink} to="/home">
             Jobs
           </Button>
-          <ProfileMenu jobTitle={profile?.job_title ?? ''} />
+          <ProfileMenu username={me.username} jobTitle={profile?.job_title ?? ''} />
         </Toolbar>
       </AppBar>
       <Outlet />

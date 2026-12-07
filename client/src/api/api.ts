@@ -104,13 +104,33 @@ export type JobDocuments = {
   updated_at: string
 }
 
+export type User = { id: number; username: string }
+export type SignupInput = ProfileInput & { username: string; password: string }
+
 export const api = createApi({
   reducerPath: 'api',
   // Relative URL: Vite proxies /api to the FastAPI server in dev (see vite.config.ts).
   baseQuery: fetchBaseQuery({ baseUrl: '/api' }),
   // Tags link queries to mutations: saving the profile marks cached profile data as stale.
-  tagTypes: ['Profile', 'Job', 'Resume', 'JobDocuments'],
+  tagTypes: ['Me', 'Profile', 'Job', 'Resume', 'JobDocuments'],
   endpoints: (build) => ({
+    // Auth: the server sets/clears an httpOnly session cookie; the browser sends it automatically.
+    getMe: build.query<User, void>({
+      query: () => '/auth/me',
+      providesTags: ['Me'],
+    }),
+    login: build.mutation<User, { username: string; password: string }>({
+      query: (body) => ({ url: '/auth/login', method: 'POST', body }),
+      invalidatesTags: ['Me', 'Profile', 'Job', 'Resume', 'JobDocuments'],
+    }),
+    signup: build.mutation<User, SignupInput>({
+      query: (body) => ({ url: '/auth/signup', method: 'POST', body }),
+      invalidatesTags: ['Me', 'Profile', 'Job', 'Resume', 'JobDocuments'],
+    }),
+    logout: build.mutation<void, void>({
+      query: () => ({ url: '/auth/logout', method: 'POST' }),
+    }),
+
     getProfile: build.query<Profile, void>({
       query: () => '/profile',
       providesTags: ['Profile'],
@@ -188,6 +208,10 @@ export const api = createApi({
 
 // Hooks are generated from the endpoint names: getProfile → useGetProfileQuery, etc.
 export const {
+  useGetMeQuery,
+  useLoginMutation,
+  useSignupMutation,
+  useLogoutMutation,
   useGetProfileQuery,
   useLazyGetProfileQuery,
   useSaveProfileMutation,
@@ -205,6 +229,10 @@ export const {
 } = api
 
 // True when an RTK Query error is an HTTP 404.
+export function isUnauthorizedError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'status' in error && error.status === 401
+}
+
 export function isNotFoundError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'status' in error && error.status === 404
 }
