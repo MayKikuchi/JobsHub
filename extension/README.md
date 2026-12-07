@@ -8,8 +8,15 @@ Saves the job posting you're viewing to your local JobsHub (server must be runni
 3. Pin it: puzzle-piece icon → pin **JobsHub Saver**.
 
 After editing these files, click the reload icon on the extension's card in `chrome://extensions`.
+Also reload any open job tabs so the in-page button appears.
 
 ## Use
+**Fastest:** on Google Jobs (with a job open), LinkedIn, or Indeed, click the green
+**＋ Save to JobsHub** button that appears in the job's panel (next to the Apply links on Google,
+under the title on LinkedIn/Indeed). It saves in one click and shows "Saved ✓ · Open in JobsHub".
+If the site's layout hides the spot, a floating button appears at the bottom right instead.
+
+**To edit before saving** (or on any other site), use the toolbar popup:
 1. Open a job: Google Jobs (search e.g. "software engineer jobs vancouver" and click a posting),
    LinkedIn, Indeed, or any company careers page.
 2. Click the extension icon (or press **Alt+Shift+S**).
