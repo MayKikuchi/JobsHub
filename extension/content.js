@@ -116,6 +116,13 @@
           button.textContent = created ? '✓ Saved' : '✓ In JobsHub'
           return
         }
+        if (result.status === 401) {
+          show('Sign in to JobsHub first. <a>Open sign-in</a>', true)
+          msg.querySelector('a').addEventListener('click', () =>
+            chrome.runtime.sendMessage({ type: 'open-sign-in' }),
+          )
+          return
+        }
         show(
           result.status === 0
             ? 'JobsHub isn’t running (localhost:1989).'

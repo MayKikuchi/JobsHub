@@ -1,5 +1,5 @@
 # JobsHub
-Personal job-search app. Single user, runs locally. Current scope: see SPEC.md (source of truth).
+Job-search app. Multi-user (username + password accounts), runs locally. Current scope: see SPEC.md (source of truth).
 
 ## Layout (side by side, never nested)
 - `client/`: React + TypeScript + Vite + React Router + Redux Toolkit + Material UI (MUI). Tests: Vitest + React Testing Library. Port 3000.
@@ -20,6 +20,7 @@ Personal job-search app. Single user, runs locally. Current scope: see SPEC.md (
 - Python: type hints everywhere. TS: strict mode.
 - Client UI: use MUI components and follow Material Design guidelines. Colors come only from
   `client/src/theme.ts` (olive garden feast palette); never hardcode hex values in components.
+- Every endpoint except `/api/health` and `/api/auth/*` takes `user: CurrentUser` and must filter by `user.id`; another user's row returns 404. Add an isolation test for new endpoints.
 - Client: all server calls go through RTK Query endpoints in `client/src/api/api.ts`. Never call `fetch` from components.
 - Don't build beyond the current SPEC.md milestone. Ask if unclear.
 - Every change goes on a feature branch with a PR (use .github/pull_request_template.md). Never commit to main.

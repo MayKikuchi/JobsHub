@@ -4,12 +4,14 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import { useState, type FormEvent } from 'react'
 
-import { useSaveProfileMutation, type ProfileInput } from '../api/api'
+import { useSaveProfileMutation, useSignupMutation, type ProfileInput } from '../api/api'
 import { CITIES } from '../cities'
 import { DEFAULT_ERROR_MESSAGE } from '../messages'
 import { ErrorMessage } from './ErrorMessage'
 
 type FieldErrors = {
+  username?: boolean
+  password?: boolean
   city?: boolean
   jobTitle?: boolean
   yearsExperience?: boolean
@@ -37,34 +39,58 @@ function validate(
 
 const errorText = (hasError: boolean | undefined) => (hasError ? DEFAULT_ERROR_MESSAGE : undefined)
 
-// Profile fields (city, target job title, years of experience). Used by Create Account and Settings.
+const USERNAME_RE = /^[A-Za-z0-9_]{3,30}$/
+
+function statusOf(error: unknown): number | undefined {
+  return typeof error === 'object' && error !== null && 'status' in error
+    ? (error.status as number)
+    : undefined
+}
+
+// Profile fields (city, target job title, years of experience).
+// mode="signup" (Create Account) also asks for username + password and creates the account.
 export function ProfileForm({
   initial,
   submitLabel,
   onSaved,
+  mode = 'edit',
 }: {
   initial?: ProfileInput
   submitLabel: string
   onSaved: () => void
+  mode?: 'edit' | 'signup'
 }) {
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
   const [city, setCity] = useState(initial?.city ?? '')
   const [jobTitle, setJobTitle] = useState(initial?.job_title ?? '')
   const [yearsExperience, setYearsExperience] = useState(
     initial ? String(initial.years_experience) : '',
   )
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [saveProfile, { isLoading, isError }] = useSaveProfileMutation()
+  const [saveProfile, saveState] = useSaveProfileMutation()
+  const [signup, signupState] = useSignupMutation()
+  const { isLoading, error } = mode === 'signup' ? signupState : saveState
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const result = validate(city, jobTitle, yearsExperience)
-    if ('errors' in result) {
-      setFieldErrors(result.errors)
+    const errors: FieldErrors = 'errors' in result ? { ...result.errors } : {}
+    if (mode === 'signup') {
+      if (!USERNAME_RE.test(username.trim())) errors.username = true
+      if (password.length < 8) errors.password = true
+    }
+    if ('errors' in result || Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
       return
     }
     setFieldErrors({})
     try {
-      await saveProfile(result.input).unwrap()
+      if (mode === 'signup') {
+        await signup({ ...result.input, username: username.trim(), password }).unwrap()
+      } else {
+        await saveProfile(result.input).unwrap()
+      }
       onSaved()
     } catch {
       // Shown via isError.
@@ -73,6 +99,35 @@ export function ProfileForm({
 
   return (
     <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>
+      {mode === 'signup' && (
+        <>
+          <TextField
+            label="Username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            error={fieldErrors.username}
+            helperText={
+              fieldErrors.username
+                ? '3–30 characters: letters, numbers, or underscores'
+                : 'Not case-sensitive'
+            }
+            autoComplete="username"
+            required
+            fullWidth
+          />
+          <TextField
+            label="Password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={fieldErrors.password}
+            helperText="At least 8 characters"
+            autoComplete="new-password"
+            required
+            fullWidth
+          />
+        </>
+      )}
       <TextField
         select
         label="City"
@@ -117,7 +172,9 @@ export function ProfileForm({
       >
         {submitLabel}
       </Button>
-      {isError && <ErrorMessage />}
+      {error && (
+        <ErrorMessage message={statusOf(error) === 409 ? 'That username is taken.' : undefined} />
+      )}
     </Stack>
   )
 }

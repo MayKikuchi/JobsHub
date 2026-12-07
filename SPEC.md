@@ -1,8 +1,8 @@
 # JobsHub: Milestone 1 (Basic App)
 
 ## Goal
-A local, single-user app where I can create a profile (city, target job title,
-years of experience) and land on a main page. Job listings come in Milestone 2.
+A local, multi-user app: each user has an account (username + password), a profile (city, target
+job title, years of experience), saved jobs, a master resume, and tailored documents.
 
 ## Status
 - Profile is fully connected: client → Vite proxy → FastAPI → PostgreSQL 18 (`jobshub_dev`).
@@ -20,6 +20,14 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
   (Name_Resume.pdf) or as a zip folder. Edits re-render the files.
 - Profile menu: avatar (resume initials) at the top right → Profile & settings (`/settings?tab=profile`, edit
   city/title/YOE), Resume (`/settings?tab=resume`; `/resume` redirects), Sign out (clears the RTK Query cache).
+- **Multi-user:** `app_user` (username unique, stored lowercase, 3–30 `[a-z0-9_]`; password ≥ 8, scrypt-hashed) +
+  `user_session` (SHA-256 of an opaque token, 30-day expiry). Session token in an httpOnly SameSite=Lax cookie
+  (`jobshub_session`; `COOKIE_SECURE=true` when hosted over HTTPS) or `Authorization: Bearer` (extension).
+  `/api/auth/signup` (creates user + profile, signs in), `/login`, `/logout`, `/me`. Every other endpoint
+  except `/api/health` requires sign-in and only sees the user's own rows; other users' jobs return 404.
+  Job dedupe is per user. Client: `/sign-in`, `/create-account` (username + password + profile), signed-in
+  pages redirect to `/sign-in` on 401; sign-out clears the RTK Query cache. Extension saves to whoever is
+  signed in to the app (reads the session cookie), or shows "Sign in to JobsHub first".
 - Deferred: client tests (Vitest + React Testing Library).
 
 ## Tooling
@@ -88,7 +96,7 @@ PostgreSQL 18 (Homebrew), app role `jobshub` (non-superuser). Databases: `jobshu
 Timestamps are `timestamptz`, sessions use UTC.
 
 ## Out of scope (Milestone 1)
-Real auth, multiple users/usernames, job fetching, deployment, custom design beyond the MUI theme.
+Password reset, login rate limiting, job fetching from feeds, deployment, custom design beyond the MUI theme.
 
 ## Acceptance criteria
 - [ ] Create account → profile saved in DB → lands on `/home` showing it
@@ -102,7 +110,4 @@ Real auth, multiple users/usernames, job fetching, deployment, custom design bey
 - Prod: FastAPI serves `client/dist` with SPA fallback; unknown `/api/*` → JSON 404 (not index.html).
 - Job titles: when fetching jobs, show postings without YOE if the title matches the target
   role family (e.g. "Software Engineer II", "Senior Software Developer").
-- Multi-user (usernames) deferred. Plan: `getProfile(username)` (cached per username). Decide later: where sign-in
-  takes the username, how the signed-in user persists, username rules. On sign-out, reset the RTK Query cache
-  (`api.util.resetApiState()`) so the next user never sees the previous user's cached data.
 - Bundle size: the production JS bundle is ~580 kB (MUI); consider code-splitting routes if it grows.

@@ -1,27 +1,15 @@
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { useNavigate } from 'react-router'
+import { Navigate, Link as RouterLink } from 'react-router'
 
-import { useLazyGetProfileQuery } from '../api/api'
-import { ErrorMessage } from '../components/ErrorMessage'
+import { useGetMeQuery } from '../api/api'
 import { PageContainer } from '../components/PageContainer'
 
 export function LandingPage() {
-  const navigate = useNavigate()
-  // Lazy query: runs when we call `checkProfile()`, not on render.
-  const [checkProfile, { isFetching: isSigningIn, isError }] = useLazyGetProfileQuery()
-
-  async function handleSignIn() {
-    try {
-      // unwrap() returns the data, or throws if the request failed.
-      await checkProfile().unwrap()
-      navigate('/home')
-    } catch {
-      // Error is shown via `isError` below.
-      // KNOWN GAP (SPEC.md): should eventually say "No profile found. Create an account."
-    }
-  }
+  // Already signed in (valid session cookie) → straight to the app.
+  const { data: me } = useGetMeQuery()
+  if (me) return <Navigate to="/home" replace />
 
   return (
     <PageContainer>
@@ -29,20 +17,19 @@ export function LandingPage() {
         <Typography variant="h3" component="h1" color="primary.dark">
           JobsHub
         </Typography>
+        <Typography color="text.secondary">
+          Save job postings, track applications, and tailor your resume and cover letter for each
+          one.
+        </Typography>
         <Stack direction="row" spacing={2}>
           {/* Material emphasis: one high-emphasis (contained) action, others medium (outlined). */}
-          <Button variant="contained" onClick={handleSignIn} loading={isSigningIn}>
+          <Button variant="contained" component={RouterLink} to="/sign-in">
             Sign in
           </Button>
-          <Button
-            variant="outlined"
-            onClick={() => navigate('/create-account')}
-            disabled={isSigningIn}
-          >
+          <Button variant="outlined" component={RouterLink} to="/create-account">
             Create account
           </Button>
         </Stack>
-        {isError && <ErrorMessage />}
       </Stack>
     </PageContainer>
   )
