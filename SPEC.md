@@ -7,6 +7,11 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
 ## Status
 - Profile is fully connected: client → Vite proxy → FastAPI → PostgreSQL 18 (`jobshub_dev`).
 - Server: SQLAlchemy 2 + Alembic migrations; pytest runs against `jobshub_test` (each test rolled back).
+- Jobs inbox: `job` table; `GET/POST /api/jobs`, `GET/PATCH/DELETE /api/jobs/{id}`. Saving the same posting
+  twice returns the existing job (dedupe by source external id, else title|company|location).
+  Statuses: saved → applied (records `applied_at` once) → interviewing → offer / rejected; archived is hidden
+  from the default list. Client: `/home` inbox with status tabs + manual "Add job"; `/jobs/:id` detail
+  (status, apply links, notes, description, delete).
 - Deferred: client tests (Vitest + React Testing Library).
 
 ## Tooling

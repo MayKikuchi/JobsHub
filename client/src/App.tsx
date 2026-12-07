@@ -1,7 +1,9 @@
 import { Route, Routes } from 'react-router'
 
+import { AppLayout } from './components/AppLayout'
 import { CreateAccountPage } from './pages/CreateAccountPage'
 import { HomePage } from './pages/HomePage'
+import { JobDetailPage } from './pages/JobDetailPage'
 import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
@@ -10,7 +12,11 @@ export default function App() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/create-account" element={<CreateAccountPage />} />
-      <Route path="/home" element={<HomePage />} />
+      {/* Signed-in pages share the app bar and the "profile exists" check. */}
+      <Route element={<AppLayout />}>
+        <Route path="/home" element={<HomePage />} />
+        <Route path="/jobs/:id" element={<JobDetailPage />} />
+      </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
