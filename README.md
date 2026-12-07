@@ -7,6 +7,8 @@ tailored resumes and cover letters per job. Single user, runs locally.
 - PostgreSQL 18 running locally (`brew services start postgresql@18`) with role `jobshub` and
   databases `jobshub_dev` and `jobshub_test`
 - uv, Node
+- tectonic (`brew install tectonic`), which compiles the LaTeX resume and cover letter to PDF. The first compile downloads LaTeX packages (~1 min).
+- An Anthropic API key in `server/.env` (`ANTHROPIC_API_KEY=...`) for resume import and tailoring
 
 ## First-time setup
 ```sh
@@ -20,6 +22,14 @@ cd ../client && npm install
 cd server && uv run fastapi dev app/main.py --port 1989
 cd client && npm run dev            # http://localhost:3000
 ```
+
+## Using it to apply
+1. **Resume** page: upload your current resume (PDF/DOCX). Check the preview; fix anything in
+   the JSON editor; add extra true facts under "Additional context".
+2. Save jobs with the Chrome extension (or **Add job**).
+3. On a job's page, click **Generate tailored resume & cover letter**. Review the PDFs and the
+   keyword report, edit if needed, then download individual files or the whole folder (.zip).
+4. Apply with the job's apply link, then set the status to **Applied**.
 
 ## Chrome extension
 See `extension/README.md` to load it into Chrome and save jobs from Google Jobs, LinkedIn, Indeed, or any page.

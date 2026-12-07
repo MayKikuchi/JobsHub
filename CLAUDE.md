@@ -15,6 +15,8 @@ Personal job-search app. Single user, runs locally. Current scope: see SPEC.md (
 - Every behavior change gets unit tests in that side's own tests dir.
 - Mock external APIs in tests; never hit the network.
 - Secrets go in `.env` (gitignored). Never hardcode keys or allowed origins.
+- Claude API: `server/app/ai.py` only (model from settings, default `claude-opus-5-5`). Tests must mock `app.ai` functions; never call the real API in tests.
+- Generated resumes/cover letters must never invent experience; keep the truthfulness rules in `ai.py`.
 - Python: type hints everywhere. TS: strict mode.
 - Client UI: use MUI components and follow Material Design guidelines. Colors come only from
   `client/src/theme.ts` (olive garden feast palette); never hardcode hex values in components.

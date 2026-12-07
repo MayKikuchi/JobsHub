@@ -12,6 +12,9 @@ class Settings(BaseSettings):
 
     database_url: str
     test_database_url: str | None = None
+    # Claude API (resume parsing + tailoring). Get a key at https://console.anthropic.com
+    anthropic_api_key: str | None = None
+    claude_model: str = "claude-opus-5-5"
 
 
 settings = Settings()  # type: ignore[call-arg]  # values come from the environment
