@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>JobsHub Saver</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Save to JobsHub</h1>
+      <span id="source" class="chip"></span>
+    </header>
+
+    <p id="status" class="status" role="status"></p>
+
+    <form id="form" hidden>
+      <label>Title <input id="title" required /></label>
+      <label>Company <input id="company" required /></label>
+      <label>Location <input id="location" /></label>
+      <label>Description <textarea id="description" rows="6"></textarea></label>
+      <div id="links"></div>
+      <button type="submit" id="save">Save job</button>
+    </form>
+
+    <p id="result" class="result" hidden></p>
+    <script src="extract.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
