@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import ai
+from app.auth import CurrentUser
 from app.db import get_db
 from app.documents import (
     DocumentError,
@@ -79,9 +80,10 @@ def download_name(person: str, name: str) -> str:
     return f"{_slug(person)}_{label}.{ext}"
 
 
-def _job_or_404(db: Session, job_id: int) -> Job:
+def _job_or_404(db: Session, job_id: int, user_id: int) -> Job:
+    """Another user's job is reported as not found."""
     job = db.get(Job, job_id)
-    if job is None:
+    if job is None or job.user_id != user_id:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
 
@@ -144,8 +146,8 @@ def _store_files(db: Session, job_id: int, files: dict[str, bytes]) -> None:
 
 
 @router.get("", response_model=JobDocumentsOut)
-def get_documents(job_id: int, db: DbSession) -> JobDocumentsOut:
-    _job_or_404(db, job_id)
+def get_documents(job_id: int, db: DbSession, user: CurrentUser) -> JobDocumentsOut:
+    _job_or_404(db, job_id, user.id)
     docs = _docs(db, job_id)
     if docs is None:
         raise HTTPException(status_code=404, detail="No documents generated yet")
@@ -153,10 +155,10 @@ def get_documents(job_id: int, db: DbSession) -> JobDocumentsOut:
 
 
 @router.post("", response_model=JobDocumentsOut)
-def generate_documents(job_id: int, db: DbSession) -> JobDocumentsOut:
+def generate_documents(job_id: int, db: DbSession, user: CurrentUser) -> JobDocumentsOut:
     """Tailor the master resume + write a cover letter with Claude, then render all files."""
-    job = _job_or_404(db, job_id)
-    master = get_master(db)
+    job = _job_or_404(db, job_id, user.id)
+    master = get_master(db, user.id)
     if master is None:
         raise HTTPException(status_code=400, detail="Upload your resume on the Resume page first.")
     try:
@@ -187,9 +189,11 @@ def generate_documents(job_id: int, db: DbSession) -> JobDocumentsOut:
 
 
 @router.put("", response_model=JobDocumentsOut)
-def update_documents(job_id: int, body: JobDocumentsIn, db: DbSession) -> JobDocumentsOut:
+def update_documents(
+    job_id: int, body: JobDocumentsIn, db: DbSession, user: CurrentUser
+) -> JobDocumentsOut:
     """Save hand edits to the tailored resume / cover letter and re-render the files."""
-    job = _job_or_404(db, job_id)
+    job = _job_or_404(db, job_id, user.id)
     docs = _docs(db, job_id)
     if docs is None:
         raise HTTPException(status_code=404, detail="No documents generated yet")
@@ -207,8 +211,13 @@ def update_documents(job_id: int, body: JobDocumentsIn, db: DbSession) -> JobDoc
 
 @router.get("/files/{name}")
 def get_file(
-    job_id: int, name: str, db: DbSession, download: Annotated[bool, Query()] = False
+    job_id: int,
+    name: str,
+    db: DbSession,
+    user: CurrentUser,
+    download: Annotated[bool, Query()] = False,
 ) -> Response:
+    _job_or_404(db, job_id, user.id)
     docs = _docs(db, job_id)
     file = next((f for f in _files(db, job_id) if f.name == name), None)
     if docs is None or file is None:
@@ -223,8 +232,8 @@ def get_file(
 
 
 @router.get("/zip")
-def get_zip(job_id: int, db: DbSession) -> Response:
-    job = _job_or_404(db, job_id)
+def get_zip(job_id: int, db: DbSession, user: CurrentUser) -> Response:
+    job = _job_or_404(db, job_id, user.id)
     docs = _docs(db, job_id)
     if docs is None:
         raise HTTPException(status_code=404, detail="No documents generated yet")

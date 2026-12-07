@@ -1,5 +1,4 @@
 /* global chrome, extractJob */
-const API_URL = 'http://localhost:1989/api/jobs'
 const APP_URL = 'http://localhost:3000'
 const SOURCE_LABELS = { google_jobs: 'Google Jobs', linkedin: 'LinkedIn', indeed: 'Indeed', other: 'Web page' }
 
@@ -59,10 +58,10 @@ $('form').addEventListener('submit', async (event) => {
   $('save').disabled = true
   $('save').textContent = 'Saving…'
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    // Saved via the background worker, which attaches the signed-in user's session.
+    const result = await chrome.runtime.sendMessage({
+      type: 'save-job',
+      job: {
         source: captured.source,
         external_id: captured.external_id,
         url: captured.url,
@@ -71,10 +70,21 @@ $('form').addEventListener('submit', async (event) => {
         location: $('location').value.trim() || null,
         description: $('description').value,
         apply_links: captured.apply_links,
-      }),
+      },
     })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const { job, created } = await response.json()
+    if (result.status === 401) {
+      showResult('Sign in to JobsHub first. <a href="#" id="signin">Open sign-in</a>', true)
+      $('signin').addEventListener('click', (e) => {
+        e.preventDefault()
+        chrome.runtime.sendMessage({ type: 'open-sign-in' })
+      })
+      $('save').disabled = false
+      $('save').textContent = 'Save job'
+      return
+    }
+    if (result.status === 0) throw new TypeError('offline')
+    if (!result.ok) throw new Error(`HTTP ${result.status}`)
+    const { job, created } = result.body
     showResult(
       `${created ? 'Saved ✓' : 'Already saved.'} <a href="#" id="open">Open in JobsHub</a>`,
     )

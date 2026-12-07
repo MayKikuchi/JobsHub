@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import CurrentUser
 from app.db import get_db
 from app.models import Job
 from app.schemas import JobIn, JobOut, JobSaveResult, JobStatus, JobUpdate
@@ -26,17 +27,20 @@ def dedupe_key(body: JobIn) -> str:
     return "|".join(_normalize(v) for v in (body.title, body.company, body.location))
 
 
-def _get_job_or_404(db: Session, job_id: int) -> Job:
+def _get_job_or_404(db: Session, job_id: int, user_id: int) -> Job:
+    """Another user's job is reported as not found (don't reveal that it exists)."""
     job = db.get(Job, job_id)
-    if job is None:
+    if job is None or job.user_id != user_id:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
 
 
 @router.get("", response_model=list[JobOut])
-def list_jobs(db: DbSession, status: Annotated[JobStatus | None, Query()] = None) -> list[Job]:
+def list_jobs(
+    db: DbSession, user: CurrentUser, status: Annotated[JobStatus | None, Query()] = None
+) -> list[Job]:
     """Newest first. Without a status filter, archived jobs are hidden."""
-    query = select(Job).order_by(Job.created_at.desc(), Job.id.desc())
+    query = select(Job).where(Job.user_id == user.id).order_by(Job.created_at.desc(), Job.id.desc())
     if status is not None:
         query = query.where(Job.status == status)
     else:
@@ -45,16 +49,16 @@ def list_jobs(db: DbSession, status: Annotated[JobStatus | None, Query()] = None
 
 
 @router.post("", response_model=JobSaveResult)
-def save_job(body: JobIn, db: DbSession, response: Response) -> JobSaveResult:
+def save_job(body: JobIn, db: DbSession, user: CurrentUser, response: Response) -> JobSaveResult:
     """Save a posting. Saving it again returns the existing job (200, created=false)."""
     key = dedupe_key(body)
-    existing = db.scalars(select(Job).where(Job.dedupe_key == key)).first()
+    existing = db.scalars(select(Job).where(Job.user_id == user.id, Job.dedupe_key == key)).first()
     if existing is not None:
         response.status_code = 200
         return JobSaveResult(job=JobOut.model_validate(existing), created=False)
 
     data = body.model_dump(exclude={"external_id"})
-    job = Job(dedupe_key=key, **data)
+    job = Job(user_id=user.id, dedupe_key=key, **data)
     db.add(job)
     db.commit()
     db.refresh(job)
@@ -63,13 +67,13 @@ def save_job(body: JobIn, db: DbSession, response: Response) -> JobSaveResult:
 
 
 @router.get("/{job_id}", response_model=JobOut)
-def get_job(job_id: int, db: DbSession) -> Job:
-    return _get_job_or_404(db, job_id)
+def get_job(job_id: int, db: DbSession, user: CurrentUser) -> Job:
+    return _get_job_or_404(db, job_id, user.id)
 
 
 @router.patch("/{job_id}", response_model=JobOut)
-def update_job(job_id: int, body: JobUpdate, db: DbSession) -> Job:
-    job = _get_job_or_404(db, job_id)
+def update_job(job_id: int, body: JobUpdate, db: DbSession, user: CurrentUser) -> Job:
+    job = _get_job_or_404(db, job_id, user.id)
     changes = body.model_dump(exclude_unset=True)
     if changes.get("status") is None:
         changes.pop("status", None)
@@ -84,7 +88,7 @@ def update_job(job_id: int, body: JobUpdate, db: DbSession) -> Job:
 
 
 @router.delete("/{job_id}", status_code=204)
-def delete_job(job_id: int, db: DbSession) -> None:
-    job = _get_job_or_404(db, job_id)
+def delete_job(job_id: int, db: DbSession, user: CurrentUser) -> None:
+    job = _get_job_or_404(db, job_id, user.id)
     db.delete(job)
     db.commit()

@@ -3,25 +3,14 @@ from fastapi.testclient import TestClient
 VALID = {"city": "Vancouver, Canada", "job_title": "Software Engineer", "years_experience": 5}
 
 
-def test_get_profile_returns_404_when_none_exists(client: TestClient) -> None:
-    response = client.get("/api/profile")
-    assert response.status_code == 404
-
-
-def test_put_creates_profile_then_get_returns_it(client: TestClient) -> None:
-    created = client.put("/api/profile", json=VALID)
-    assert created.status_code == 200
-    body = created.json()
+def test_signup_creates_profile(client: TestClient) -> None:
+    body = client.get("/api/profile").json()
     assert body["job_title"] == "Software Engineer"
-    assert body["id"] > 0
-
-    fetched = client.get("/api/profile")
-    assert fetched.status_code == 200
-    assert fetched.json() == body
+    assert body["years_experience"] == 5
 
 
-def test_put_replaces_existing_profile(client: TestClient) -> None:
-    first = client.put("/api/profile", json=VALID).json()
+def test_put_replaces_profile(client: TestClient) -> None:
+    first = client.get("/api/profile").json()
     second = client.put(
         "/api/profile", json={**VALID, "job_title": "Senior Engineer", "years_experience": 7}
     ).json()
@@ -47,4 +36,4 @@ def test_put_rejects_invalid_input(client: TestClient) -> None:
     ):
         response = client.put("/api/profile", json=bad)
         assert response.status_code == 422, bad
-    assert client.get("/api/profile").status_code == 404  # nothing saved
+    assert client.get("/api/profile").json()["job_title"] == "Software Engineer"  # unchanged

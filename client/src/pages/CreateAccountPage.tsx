@@ -1,6 +1,7 @@
+import Link from '@mui/material/Link'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { useNavigate } from 'react-router'
+import { Link as RouterLink, useNavigate } from 'react-router'
 
 import { PageContainer } from '../components/PageContainer'
 import { ProfileForm } from '../components/ProfileForm'
@@ -13,7 +14,13 @@ export function CreateAccountPage() {
         <Typography variant="h4" component="h1" color="primary.dark">
           Create account
         </Typography>
-        <ProfileForm submitLabel="Create account" onSaved={() => navigate('/home')} />
+        <ProfileForm mode="signup" submitLabel="Create account" onSaved={() => navigate('/home')} />
+        <Typography>
+          Already have an account?{' '}
+          <Link component={RouterLink} to="/sign-in">
+            Sign in
+          </Link>
+        </Typography>
       </Stack>
     </PageContainer>
   )
