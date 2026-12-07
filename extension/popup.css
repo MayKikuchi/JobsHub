@@ -1,0 +1,39 @@
+/* Olive garden feast palette, matching the JobsHub app theme. */
+:root {
+  --primary: #606c38;
+  --primary-dark: #283618;
+  --bg: #fefae0;
+  --accent: #dda15e;
+  --error: #b3261e;
+}
+* { box-sizing: border-box; }
+body {
+  width: 380px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: var(--primary-dark);
+  background: var(--bg);
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h1 { font-size: 16px; margin: 0; }
+.chip { font-size: 12px; border: 1px solid var(--primary); border-radius: 12px; padding: 1px 8px; }
+.chip:empty { display: none; }
+form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+label { display: flex; flex-direction: column; gap: 2px; font-weight: 500; }
+input, textarea {
+  font: inherit; padding: 6px 8px; border: 1px solid #b8b49a; border-radius: 4px; background: #fff;
+}
+input:invalid { border-color: var(--error); }
+#links { font-size: 12px; }
+#links a { color: var(--primary); }
+button {
+  font: inherit; font-weight: 600; padding: 8px; border: 0; border-radius: 4px; cursor: pointer;
+  background: var(--primary); color: #fff;
+}
+button:disabled { opacity: 0.6; cursor: wait; }
+.status { margin: 6px 0 0; font-size: 12px; }
+.status:empty { display: none; }
+.result { margin: 10px 0 0; padding: 8px; border-radius: 4px; background: #fff; border-left: 4px solid var(--accent); }
+.result.error { border-left-color: var(--error); }
+.result a { color: var(--primary); font-weight: 600; }

@@ -34,7 +34,7 @@ ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 class ApplyLink(BaseModel):
     label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
-    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
 
 class JobIn(BaseModel):
@@ -44,7 +44,7 @@ class JobIn(BaseModel):
     external_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = (
         None
     )
-    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
     title: ShortText
     company: ShortText
     location: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None

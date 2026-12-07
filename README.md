@@ -21,6 +21,9 @@ cd server && uv run fastapi dev app/main.py --port 1989
 cd client && npm run dev            # http://localhost:3000
 ```
 
+## Chrome extension
+See `extension/README.md` to load it into Chrome and save jobs from Google Jobs, LinkedIn, Indeed, or any page.
+
 ## Checks
 ```sh
 cd server && uv run pytest && uv run ruff check . && uv run ruff format --check .
