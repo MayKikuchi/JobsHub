@@ -12,6 +12,12 @@ years of experience) and land on a main page. Job listings come in Milestone 2.
   Statuses: saved → applied (records `applied_at` once) → interviewing → offer / rejected; archived is hidden
   from the default list. Client: `/home` inbox with status tabs + manual "Add job"; `/jobs/:id` detail
   (status, apply links, notes, description, delete).
+- Documents: master resume (upload PDF/DOCX → Claude `claude-opus-5-5` structured output → JSONB, editable,
+  plus "additional context"). Per job: Claude tailors the resume + writes a cover letter (truthful only;
+  mirrors JD keywords; matched/missing keyword report). Rendered to LaTeX (ATS-friendly: single column,
+  standard headings, real text) → PDF via tectonic, plus DOCX and job_description.md. All files are
+  stored in Postgres (`document_file`), previewed in the job page, downloadable individually
+  (Name_Resume.pdf) or as a zip folder. Edits re-render the files.
 - Deferred: client tests (Vitest + React Testing Library).
 
 ## Tooling

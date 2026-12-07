@@ -51,12 +51,65 @@ export type JobUpdate = Partial<
 
 export type JobSaveResult = { job: Job; created: boolean }
 
+export type Link = { label: string; url: string }
+export type Experience = {
+  company: string
+  title: string
+  location: string
+  start: string
+  end: string
+  bullets: string[]
+}
+export type Education = {
+  school: string
+  degree: string
+  location: string
+  start: string
+  end: string
+  details: string[]
+}
+export type ResumeData = {
+  name: string
+  email: string
+  phone: string
+  location: string
+  links: Link[]
+  summary: string
+  experience: Experience[]
+  education: Education[]
+  skills: { category: string; items: string[] }[]
+  projects: { name: string; link: string; bullets: string[] }[]
+  certifications: string[]
+}
+export type CoverLetter = { greeting: string; paragraphs: string[]; closing: string }
+export type MasterResume = {
+  data: ResumeData
+  additional_context: string
+  source_filename: string
+  updated_at: string
+}
+export type DocumentFileInfo = {
+  name: string
+  download_name: string
+  media_type: string
+  size: number
+  updated_at: string
+}
+export type JobDocuments = {
+  resume: ResumeData
+  cover_letter: CoverLetter
+  keyword_report: { matched: string[]; missing: string[] }
+  notes: string
+  files: DocumentFileInfo[]
+  updated_at: string
+}
+
 export const api = createApi({
   reducerPath: 'api',
   // Relative URL: Vite proxies /api to the FastAPI server in dev (see vite.config.ts).
   baseQuery: fetchBaseQuery({ baseUrl: '/api' }),
   // Tags link queries to mutations: saving the profile marks cached profile data as stale.
-  tagTypes: ['Profile', 'Job'],
+  tagTypes: ['Profile', 'Job', 'Resume', 'JobDocuments'],
   endpoints: (build) => ({
     getProfile: build.query<Profile, void>({
       query: () => '/profile',
@@ -97,6 +150,39 @@ export const api = createApi({
         { type: 'Job', id: 'LIST' },
       ],
     }),
+
+    getResume: build.query<MasterResume, void>({
+      query: () => '/resume',
+      providesTags: ['Resume'],
+    }),
+    uploadResume: build.mutation<MasterResume, File>({
+      query: (file) => {
+        const body = new FormData()
+        body.append('file', file)
+        return { url: '/resume/upload', method: 'POST', body }
+      },
+      invalidatesTags: ['Resume'],
+    }),
+    saveResume: build.mutation<MasterResume, { data: ResumeData; additional_context: string }>({
+      query: (body) => ({ url: '/resume', method: 'PUT', body }),
+      invalidatesTags: ['Resume'],
+    }),
+
+    getJobDocuments: build.query<JobDocuments, number>({
+      query: (jobId) => `/jobs/${jobId}/documents`,
+      providesTags: (_docs, _error, jobId) => [{ type: 'JobDocuments', id: jobId }],
+    }),
+    generateJobDocuments: build.mutation<JobDocuments, number>({
+      query: (jobId) => ({ url: `/jobs/${jobId}/documents`, method: 'POST' }),
+      invalidatesTags: (_docs, _error, jobId) => [{ type: 'JobDocuments', id: jobId }],
+    }),
+    saveJobDocuments: build.mutation<
+      JobDocuments,
+      { jobId: number; resume: ResumeData; cover_letter: CoverLetter }
+    >({
+      query: ({ jobId, ...body }) => ({ url: `/jobs/${jobId}/documents`, method: 'PUT', body }),
+      invalidatesTags: (_docs, _error, { jobId }) => [{ type: 'JobDocuments', id: jobId }],
+    }),
   }),
 })
 
@@ -110,9 +196,27 @@ export const {
   useSaveJobMutation,
   useUpdateJobMutation,
   useDeleteJobMutation,
+  useGetResumeQuery,
+  useUploadResumeMutation,
+  useSaveResumeMutation,
+  useGetJobDocumentsQuery,
+  useGenerateJobDocumentsMutation,
+  useSaveJobDocumentsMutation,
 } = api
 
 // True when an RTK Query error is an HTTP 404.
 export function isNotFoundError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'status' in error && error.status === 404
+}
+
+// Server-written, user-facing error text (e.g. "Add ANTHROPIC_API_KEY to server/.env") when present.
+export function errorDetail(error: unknown): string | undefined {
+  if (typeof error === 'object' && error !== null && 'data' in error) {
+    const data = (error as { data: unknown }).data
+    if (typeof data === 'object' && data !== null && 'detail' in data) {
+      const detail = (data as { detail: unknown }).detail
+      if (typeof detail === 'string') return detail
+    }
+  }
+  return undefined
 }
