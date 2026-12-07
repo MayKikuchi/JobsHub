@@ -1,7 +1,7 @@
 # JobsHub
 
-Personal job-search app: save postings (Chrome extension), track applications, and generate
-tailored resumes and cover letters per job. Single user, runs locally.
+Job-search app: save postings (Chrome extension), track applications, and generate
+tailored resumes and cover letters per job. Multi-user accounts, runs locally.
 
 ## Prerequisites
 - PostgreSQL 18 running locally (`brew services start postgresql@18`) with role `jobshub` and
@@ -24,6 +24,7 @@ cd client && npm run dev            # http://localhost:3000
 ```
 
 ## Using it to apply
+0. Open http://localhost:3000 → **Create account** (username + password), or **Sign in**.
 1. Profile menu (avatar, top right) → **Resume**: upload your current resume (PDF/DOCX). Check the preview; fix anything in
    the JSON editor; add extra true facts under "Additional context".
 2. Save jobs with the Chrome extension (or **Add job**).

@@ -94,3 +94,28 @@ class JobOut(BaseModel):
 class JobSaveResult(BaseModel):
     job: JobOut
     created: bool  # False when this posting was already saved
+
+
+Username = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_]{3,30}$", to_lower=True)
+]
+Password = Annotated[str, StringConstraints(min_length=8, max_length=200)]
+
+
+class SignupIn(ProfileIn):
+    """Create account = new user + their profile, in one step."""
+
+    username: Username
+    password: Password
+
+
+class LoginIn(BaseModel):
+    username: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=30)]
+    password: Annotated[str, StringConstraints(max_length=200)]
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str

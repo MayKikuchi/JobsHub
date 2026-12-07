@@ -1,7 +1,7 @@
 """Test setup: every test runs against jobshub_test inside a transaction that is rolled back,
 so tests never touch dev data and never see each other's rows."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from alembic import command
@@ -47,9 +47,44 @@ def db(engine: Engine) -> Iterator[Session]:
             transaction.rollback()
 
 
+SIGNUP = {
+    "username": "tester",
+    "password": "correct horse",
+    "city": "Vancouver, Canada",
+    "job_title": "Software Engineer",
+    "years_experience": 5,
+}
+
+
 @pytest.fixture
-def client(db: Session) -> Iterator[TestClient]:
+def anon_client(db: Session) -> Iterator[TestClient]:
+    """Not signed in."""
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def make_client(db: Session) -> Iterator[Callable[[str], TestClient]]:
+    """Factory: a new client signed up (and signed in) as the given username."""
+    app.dependency_overrides[get_db] = lambda: db
+    clients: list[TestClient] = []
+
+    def make(username: str) -> TestClient:
+        test_client = TestClient(app)
+        response = test_client.post("/api/auth/signup", json={**SIGNUP, "username": username})
+        assert response.status_code == 201, response.text
+        clients.append(test_client)
+        return test_client
+
+    yield make
+    for c in clients:
+        c.close()
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(make_client: Callable[[str], TestClient]) -> TestClient:
+    """Signed in as 'tester' (whose profile was created at signup)."""
+    return make_client("tester")

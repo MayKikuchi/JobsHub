@@ -12,17 +12,42 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
 
+class User(Base):
+    """An account. Usernames are stored lowercased (case-insensitive uniqueness)."""
+
+    __tablename__ = "app_user"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(30), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class UserSession(Base):
+    """A signed-in browser/extension. Only the SHA-256 of the session token is stored."""
+
+    __tablename__ = "user_session"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped[User] = relationship(lazy="joined")
+
+
 class Profile(Base):
-    """The single user's profile (single-user app; see SPEC.md)."""
+    """A user's job-search profile (one per user)."""
 
     __tablename__ = "profile"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), unique=True)
     city: Mapped[str] = mapped_column(String(100))
     job_title: Mapped[str] = mapped_column(String(100))
     years_experience: Mapped[int] = mapped_column(Integer)
@@ -43,11 +68,13 @@ class Job(Base):
         CheckConstraint(
             "status IN (" + ", ".join(f"'{s}'" for s in JOB_STATUSES) + ")", name="job_status_valid"
         ),
+        UniqueConstraint("user_id", "dedupe_key", name="job_user_dedupe_key"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), index=True)
     # Identifies the same posting across saves (external id if known, else title|company|location).
-    dedupe_key: Mapped[str] = mapped_column(String(500), unique=True)
+    dedupe_key: Mapped[str] = mapped_column(String(500))
     source: Mapped[str] = mapped_column(String(50))  # google_jobs, linkedin, indeed, manual, other
     url: Mapped[str] = mapped_column(Text)  # page the job was captured from
     title: Mapped[str] = mapped_column(String(300))
@@ -68,11 +95,12 @@ class Job(Base):
 
 
 class MasterResume(Base):
-    """The single master resume all tailored resumes are built from."""
+    """A user's master resume; all their tailored resumes are built from it."""
 
     __tablename__ = "master_resume"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), unique=True)
     source_filename: Mapped[str] = mapped_column(String(300), default="")
     source_text: Mapped[str] = mapped_column(Text, default="")
     data: Mapped[dict] = mapped_column(JSONB)  # ResumeData
