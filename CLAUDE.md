@@ -6,7 +6,8 @@ Personal job-search app. Single user, runs locally. Current scope: see SPEC.md (
 - `server/`: Python + FastAPI, managed with uv. Tests: pytest. Port 1989.
 
 ## Commands
-- server (run from `server/`): `uv run fastapi dev app/main.py --port 1989` · `uv run pytest` · `uv run ruff check . && uv run ruff format .`
+- server (run from `server/`): `uv run fastapi dev app/main.py --port 1989` · `uv run pytest` · `uv run ruff check . && uv run ruff format .` · migrations: `uv run alembic revision --autogenerate -m "..."` then `uv run alembic upgrade head`
+- Postgres: `jobshub_dev` (app), `jobshub_test` (pytest only; tests roll back). Config in `server/.env` (see `.env.example`).
 - client (run from `client/`): `npm run dev` · `npm run typecheck` · `npm run lint` · `npm run build` (tests not set up yet)
 
 ## Rules
