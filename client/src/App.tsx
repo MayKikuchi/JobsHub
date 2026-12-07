@@ -6,6 +6,7 @@ import { HomePage } from './pages/HomePage'
 import { JobDetailPage } from './pages/JobDetailPage'
 import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { ResumePage } from './pages/ResumePage'
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route path="/home" element={<HomePage />} />
         <Route path="/jobs/:id" element={<JobDetailPage />} />
+        <Route path="/resume" element={<ResumePage />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
