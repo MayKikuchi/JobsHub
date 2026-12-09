@@ -11,7 +11,8 @@ PROTECTED = [
     ("GET", "/api/jobs"),
     ("POST", "/api/jobs"),
     ("GET", "/api/jobs/1"),
-    ("GET", "/api/resume"),
+    ("GET", "/api/resumes"),
+    ("POST", "/api/resumes/preview.pdf"),
     ("GET", "/api/jobs/1/documents"),
 ]
 

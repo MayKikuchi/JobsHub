@@ -21,6 +21,7 @@ import {
   useGetMeQuery,
   useGetProfileQuery,
   useGetResumeQuery,
+  useListResumesQuery,
   useLogoutMutation,
 } from '../api/api'
 import { ErrorMessage } from './ErrorMessage'
@@ -36,7 +37,9 @@ function ProfileMenu({ username, jobTitle }: { username: string; jobTitle: strin
   const navigate = useNavigate()
   const dispatch = useDispatch()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  const { data: resume } = useGetResumeQuery()
+  const { data: resumes } = useListResumesQuery()
+  const defaultId = resumes?.find((r) => r.is_default)?.id
+  const { data: resume } = useGetResumeQuery(defaultId ?? 0, { skip: defaultId === undefined })
   const [logout] = useLogoutMutation()
   const name = resume?.data.name || username
   const go = (to: string) => {
@@ -78,7 +81,10 @@ function ProfileMenu({ username, jobTitle }: { username: string; jobTitle: strin
           <ListItemText>Profile & settings</ListItemText>
         </MenuItem>
         <MenuItem onClick={() => go('/settings?tab=resume')}>
-          <ListItemText>Resume</ListItemText>
+          <ListItemText>Resumes</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={() => go('/settings?tab=resume&make=1')}>
+          <ListItemText>Make Resume</ListItemText>
         </MenuItem>
         <Divider />
         <MenuItem

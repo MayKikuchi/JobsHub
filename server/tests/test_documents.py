@@ -82,50 +82,31 @@ def make_job(client: TestClient) -> int:
     return client.post("/api/jobs", json=body).json()["job"]["id"]
 
 
+def add_resume(client: TestClient, name: str = "Main", **changes: object) -> int:
+    body = {"name": name, "data": RESUME.model_copy(update=changes).model_dump()}
+    response = client.post("/api/resumes", json=body)
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
 def test_tex_escape_handles_special_characters() -> None:
     assert tex_escape("R&D 100% $5 #1 a_b {x} ~ ^ \\") == (
         r"R\&D 100\% \$5 \#1 a\_b \{x\} \textasciitilde{} \textasciicircum{} \textbackslash{}"
     )
 
 
-def test_resume_404_before_upload(client: TestClient) -> None:
-    assert client.get("/api/resume").status_code == 404
-
-
-def test_upload_docx_parses_and_saves_master(client: TestClient, fake_ai: list[str]) -> None:
-    files = {"file": ("resume.docx", docx_upload(), "application/octet-stream")}
-    response = client.post("/api/resume/upload", files=files)
-    assert response.status_code == 200, response.text
-    assert response.json()["data"]["name"] == "Jane Doe"
-    assert "built APIs in Python" in fake_ai[0]  # extracted text was sent to the parser
-    assert client.get("/api/resume").json()["source_filename"] == "resume.docx"
-
-
-def test_upload_rejects_unsupported_file(client: TestClient, fake_ai: list[str]) -> None:
-    files = {"file": ("resume.txt", b"x" * 100, "text/plain")}
-    response = client.post("/api/resume/upload", files=files)
-    assert response.status_code == 400
-    assert fake_ai == []
-
-
-def test_put_resume_saves_edits_and_context(client: TestClient) -> None:
-    body = {"data": RESUME.model_dump(), "additional_context": "Also know Go."}
-    assert client.put("/api/resume", json=body).status_code == 200
-    assert client.get("/api/resume").json()["additional_context"] == "Also know Go."
-
-
-def test_generate_requires_master_resume(client: TestClient, fake_ai: list[str]) -> None:
+def test_generate_requires_a_resume(client: TestClient, fake_ai: list[str]) -> None:
     job_id = make_job(client)
     response = client.post(f"/api/jobs/{job_id}/documents")
     assert response.status_code == 400
-    assert "Upload your resume" in response.json()["detail"]
+    assert "Upload or make a resume" in response.json()["detail"]
 
 
 def test_missing_api_key_is_a_clear_error(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ai.settings, "anthropic_api_key", None)
-    client.put("/api/resume", json={"data": RESUME.model_dump()})
+    add_resume(client)
     response = client.post(f"/api/jobs/{make_job(client)}/documents")
     assert response.status_code == 503
     assert "ANTHROPIC_API_KEY" in response.json()["detail"]
@@ -133,7 +114,7 @@ def test_missing_api_key_is_a_clear_error(
 
 @needs_tectonic
 def test_generate_renders_all_files_and_zip(client: TestClient, fake_ai: list[str]) -> None:
-    client.put("/api/resume", json={"data": RESUME.model_dump()})
+    add_resume(client)
     job_id = make_job(client)
 
     response = client.post(f"/api/jobs/{job_id}/documents")
@@ -168,7 +149,7 @@ def test_generate_renders_all_files_and_zip(client: TestClient, fake_ai: list[st
 
 @needs_tectonic
 def test_edit_documents_rerenders(client: TestClient, fake_ai: list[str]) -> None:
-    client.put("/api/resume", json={"data": RESUME.model_dump()})
+    add_resume(client)
     job_id = make_job(client)
     client.post(f"/api/jobs/{job_id}/documents")
 
@@ -186,3 +167,29 @@ def test_documents_404_and_deleted_with_job(client: TestClient) -> None:
     job_id = make_job(client)
     assert client.get(f"/api/jobs/{job_id}/documents").status_code == 404
     assert client.get(f"/api/jobs/{job_id}/documents/zip").status_code == 404
+
+
+def test_generate_uses_default_or_picked_resume(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, make_client
+) -> None:
+    used: list[str] = []
+
+    def tailor_documents(**kwargs: object) -> TailoredDocuments:
+        used.append(kwargs["master"].summary)  # type: ignore[attr-defined]
+        return TAILORED
+
+    monkeypatch.setattr(ai, "tailor_documents", tailor_documents)
+    monkeypatch.setattr("app.routers.documents._render_files", lambda *a: {})
+    add_resume(client, "Backend", summary="Backend summary")  # first = default
+    frontend = add_resume(client, "Frontend", summary="Frontend summary")
+    job_id = make_job(client)
+
+    assert client.post(f"/api/jobs/{job_id}/documents").status_code == 200
+    body = {"resume_id": frontend}
+    assert client.post(f"/api/jobs/{job_id}/documents", json=body).status_code == 200
+    assert used == ["Backend summary", "Frontend summary"]
+
+    other = make_client("other")
+    other_job = make_job(other)
+    response = other.post(f"/api/jobs/{other_job}/documents", json=body)
+    assert response.status_code == 404  # can't tailor from someone else's resume
