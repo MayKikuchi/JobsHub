@@ -15,6 +15,14 @@ from app.db import get_db
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def no_real_claude(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never call a real Claude: no API key, the API backend, and no CLI on PATH."""
+    monkeypatch.setattr(settings, "anthropic_api_key", None)
+    monkeypatch.setattr(settings, "ai_backend", "api")
+    monkeypatch.setattr(settings, "claude_cli_path", "jobshub-test-no-claude-cli")
+
+
 @pytest.fixture(scope="session")
 def engine() -> Iterator[Engine]:
     if not settings.test_database_url:

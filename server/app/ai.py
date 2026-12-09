@@ -1,11 +1,20 @@
-"""Claude API calls: parse an uploaded resume into structured data, and tailor documents to a job.
+"""Claude calls: parse an uploaded resume into structured data, and tailor documents to a job.
 
-Model: claude-opus-5-5 with adaptive thinking and structured outputs (Pydantic). Server-side
-refusal fallbacks are enabled so a safety-classifier false positive retries on another model.
+Two backends (settings.ai_backend):
+- Claude API: claude-opus-5-5 with adaptive thinking and structured outputs (Pydantic). Server-side
+  refusal fallbacks are enabled so a safety-classifier false positive retries on another model.
+- Local Claude Code CLI (`claude -p`): same prompts and output schema, using the account the CLI
+  is logged in with, so a local install needs no separately billed API key.
 """
 
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+
 import anthropic
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.config import settings
 from app.resume_schema import ResumeData, TailoredDocuments
@@ -58,6 +67,24 @@ supported.
 notes: 2-4 short sentences on what you changed and why."""
 
 
+CLI_TIMEOUT_SECONDS = 600
+NO_BACKEND = (
+    "No Claude available. Either add ANTHROPIC_API_KEY to server/.env, or install Claude Code "
+    "and log in (run `claude` once), then restart the server."
+)
+
+
+def backend() -> str:
+    """Resolve settings.ai_backend ("auto" picks the API when a key is set)."""
+    if settings.ai_backend != "auto":
+        return settings.ai_backend
+    if settings.anthropic_api_key:
+        return "api"
+    if shutil.which(settings.claude_cli_path):
+        return "claude_code"
+    raise AIError(NO_BACKEND)
+
+
 def _client() -> anthropic.Anthropic:
     if not settings.anthropic_api_key:
         raise AIError("Add ANTHROPIC_API_KEY to server/.env, then restart the server.")
@@ -65,6 +92,69 @@ def _client() -> anthropic.Anthropic:
 
 
 def _parse[T: BaseModel](system: str, prompt: str, output: type[T]) -> T:
+    if backend() == "claude_code":
+        return _parse_claude_code(system, prompt, output)
+    return _parse_api(system, prompt, output)
+
+
+def _parse_claude_code[T: BaseModel](system: str, prompt: str, output: type[T]) -> T:
+    """One non-interactive `claude -p` call with no tools; the CLI validates the JSON schema."""
+    command = [
+        settings.claude_cli_path,
+        "-p",
+        "--output-format",
+        "json",
+        "--json-schema",
+        json.dumps(output.model_json_schema()),
+        "--system-prompt",
+        system,
+        "--model",
+        settings.claude_model,
+        "--effort",
+        "high",
+        "--tools",
+        "",  # text in, JSON out: no file, shell, or web access
+        "--strict-mcp-config",  # and no MCP servers
+        "--no-session-persistence",
+    ]
+    # Never let the CLI fall back to an API key from the environment: this backend exists to use
+    # the CLI's own login. Run in an empty directory so no project CLAUDE.md is loaded.
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+    try:
+        with tempfile.TemporaryDirectory() as cwd:
+            completed = subprocess.run(
+                command,
+                input=prompt,
+                capture_output=True,
+                text=True,
+                cwd=cwd,
+                env=env,
+                timeout=CLI_TIMEOUT_SECONDS,
+            )
+    except FileNotFoundError as exc:
+        raise AIError(
+            f"Claude Code isn't installed (`{settings.claude_cli_path}` not found)."
+        ) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise AIError("Local Claude Code took too long. Try again.") from exc
+
+    try:
+        result = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        result = None
+    if completed.returncode != 0 or not isinstance(result, dict) or result.get("is_error"):
+        detail = (result or {}).get("result") if isinstance(result, dict) else None
+        detail = str(detail or completed.stderr or "unknown error").strip()[:300]
+        if "login" in detail.lower() or "auth" in detail.lower():
+            raise AIError("Local Claude Code isn't logged in. Run `claude` and log in, then retry.")
+        raise AIError(f"Local Claude Code failed: {detail}")
+    try:
+        return output.model_validate(result.get("structured_output"))
+    except ValidationError as exc:
+        raise AIError("Claude's response was incomplete. Try again.") from exc
+
+
+def _parse_api[T: BaseModel](system: str, prompt: str, output: type[T]) -> T:
     try:
         response = _client().beta.messages.parse(
             model=settings.claude_model,

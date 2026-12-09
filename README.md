@@ -8,7 +8,13 @@ tailored resumes and cover letters per job. Multi-user accounts, runs locally.
   databases `jobshub_dev` and `jobshub_test`
 - uv, Node
 - tectonic (`brew install tectonic`), which compiles the LaTeX resume and cover letter to PDF. The first compile downloads LaTeX packages (~1 min).
-- An Anthropic API key in `server/.env` (`ANTHROPIC_API_KEY=...`) for resume import and tailoring
+- Claude, for resume import and tailoring. Either:
+  - **Local Claude Code (no API key):** install Claude Code and log in once (`claude`). With no key set,
+    the server runs `claude -p` using that login, e.g. your Claude subscription. Local use only.
+  - **Claude API:** add `ANTHROPIC_API_KEY=...` to `server/.env` (billed per use).
+
+  `AI_BACKEND` in `server/.env` picks one: `auto` (default: the API if a key is set, else Claude Code),
+  `api`, or `claude_code`. Restart the server after changing it.
 
 ## First-time setup
 ```sh
