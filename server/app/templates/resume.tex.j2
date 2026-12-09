@@ -27,39 +27,41 @@
 ((* if r.experience *))
 \section*{Experience}
 ((* for job in r.experience *))
-\textbf{((( job.title|tex )))}, ((( job.company|tex ))) \hfill ((( job.start|tex )))((* if job.end *)) -- ((( job.end|tex )))((* endif *))\\
-((* if job.location *))\textit{((( job.location|tex )))}\\((* endif *))
+\textbf{((( job.title|tex )))}, ((( job.company|tex ))) \hfill ((( job.start|tex )))((* if job.end *)) -- ((( job.end|tex )))((* endif *))
+((* if job.location *))\\\textit{((( job.location|tex )))}((* endif *))\par
 ((* if job.bullets *))
 \begin{itemize}
 ((* for b in job.bullets *))  \item ((( b|tex )))
 ((* endfor *))\end{itemize}
 ((* endif *))
-\vspace{3pt}
+((* if not loop.last *))\vspace{6pt}((* endif *))
 ((* endfor *))
 ((* endif *))
 
 ((* if r.projects *))
 \section*{Projects}
 ((* for p in r.projects *))
-\textbf{((( p.name|tex )))}((* if p.link *)) \textbar{} ((( p.link|tex )))((* endif *))\\
+\textbf{((( p.name|tex )))}((* if p.link *)) \textbar{} ((( p.link|tex )))((* endif *))\par
 ((* if p.bullets *))
 \begin{itemize}
 ((* for b in p.bullets *))  \item ((( b|tex )))
 ((* endfor *))\end{itemize}
 ((* endif *))
+((* if not loop.last *))\vspace{4pt}((* endif *))
 ((* endfor *))
 ((* endif *))
 
 ((* if r.education *))
 \section*{Education}
 ((* for e in r.education *))
-\textbf{((( e.degree|tex )))}, ((( e.school|tex ))) \hfill ((( e.start|tex )))((* if e.start and e.end *)) -- ((* endif *))((( e.end|tex )))\\
-((* if e.location *))\textit{((( e.location|tex )))}\\((* endif *))
+\textbf{((( e.degree|tex )))}, ((( e.school|tex ))) \hfill ((( e.start|tex )))((* if e.start and e.end *)) -- ((* endif *))((( e.end|tex )))
+((* if e.location *))\\\textit{((( e.location|tex )))}((* endif *))\par
 ((* if e.details *))
 \begin{itemize}
 ((* for d in e.details *))  \item ((( d|tex )))
 ((* endfor *))\end{itemize}
 ((* endif *))
+((* if not loop.last *))\vspace{4pt}((* endif *))
 ((* endfor *))
 ((* endif *))
 
