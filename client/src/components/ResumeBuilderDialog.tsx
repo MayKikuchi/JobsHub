@@ -39,6 +39,7 @@ import {
   emptyEducation,
   emptyJob,
   emptyProject,
+  dropTargetIndex,
   resumeFromDraft,
   stepProblems,
   type Draft,
@@ -70,8 +71,10 @@ function BulletFields({
 }) {
   const filled = values.filter((v) => v.trim()).length
   const [dragFrom, setDragFrom] = useState<number | null>(null)
-  const [dragOver, setDragOver] = useState<number | null>(null)
+  // Where the dragged bullet would land (its new index).
+  const [target, setTarget] = useState<number | null>(null)
   const handles = useRef<(HTMLElement | null)[]>([])
+  const rows = useRef<(HTMLElement | null)[]>([])
 
   const reorder = (from: number, to: number) => {
     if (to < 0 || to >= values.length || from === to) return
@@ -79,7 +82,7 @@ function BulletFields({
   }
   const endDrag = () => {
     setDragFrom(null)
-    setDragOver(null)
+    setTarget(null)
   }
 
   return (
@@ -90,94 +93,112 @@ function BulletFields({
           ({filled} of {suggested} suggested · drag ⋮⋮ to reorder)
         </Box>
       </Typography>
-      {values.map((value, i) => {
-        const isTarget = dragFrom !== null && dragOver === i && dragFrom !== i
-        return (
-          <Stack
-            key={i}
-            direction="row"
-            spacing={1}
-            onDragOver={(e) => {
-              if (dragFrom === null) return
-              e.preventDefault() // allows dropping here
-              setDragOver(i)
-            }}
-            onDrop={(e) => {
-              e.preventDefault()
-              if (dragFrom !== null) reorder(dragFrom, i)
-              endDrag()
-            }}
-            sx={{
-              alignItems: 'flex-start',
-              borderRadius: 1,
-              opacity: dragFrom === i ? 0.5 : 1,
-              // A line on the side the bullet will land: above when moving up, below when down.
-              boxShadow: (theme) =>
-                isTarget ? `0 ${dragFrom > i ? -3 : 3}px 0 ${theme.palette.primary.main}` : 'none',
-            }}
-          >
-            <Box
-              component="span"
+      {/* The whole list is one drop zone (gaps included), so a drop is never missed. */}
+      <Stack
+        spacing={1}
+        onDragOver={(e) => {
+          if (dragFrom === null) return
+          e.preventDefault() // allow dropping
+          e.dataTransfer.dropEffect = 'move' // text boxes would otherwise default to "copy text"
+          const bottoms = rows.current
+            .slice(0, values.length)
+            .map((row) => (row ? row.getBoundingClientRect().bottom : Infinity))
+          setTarget(dropTargetIndex(e.clientY, bottoms))
+        }}
+        onDrop={(e) => {
+          e.preventDefault() // don't let a text box insert the dragged data
+          if (dragFrom !== null && target !== null) reorder(dragFrom, target)
+          endDrag()
+        }}
+      >
+        {values.map((value, i) => {
+          return (
+            <Stack
+              key={i}
               ref={(el: HTMLElement | null) => {
-                handles.current[i] = el
+                rows.current[i] = el
               }}
-              role="button"
-              tabIndex={0}
-              draggable
-              aria-label={`Move bullet ${i + 1}. Use the up and down arrow keys.`}
-              title="Drag to reorder"
-              onDragStart={(e) => {
-                e.dataTransfer.effectAllowed = 'move'
-                e.dataTransfer.setData('text/plain', String(i)) // Firefox needs data to start a drag
-                const row = e.currentTarget.parentElement
-                if (row) e.dataTransfer.setDragImage(row, 0, 0) // drag the whole row, not just the handle
-                setDragFrom(i)
-              }}
-              onDragEnd={endDrag}
-              onKeyDown={(e) => {
-                const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : null
-                if (to === null || to < 0 || to >= values.length) return
-                e.preventDefault()
-                reorder(i, to)
-                requestAnimationFrame(() => handles.current[to]?.focus()) // keep focus on the moved bullet
-              }}
+              direction="row"
+              spacing={1}
               sx={{
-                px: 0.5,
-                pt: 1,
-                color: 'text.secondary',
-                cursor: 'grab',
-                userSelect: 'none',
-                letterSpacing: '-0.3em',
+                alignItems: 'flex-start',
                 borderRadius: 1,
-                '&:hover': { color: 'text.primary' },
-                '&:focus-visible': {
-                  outline: 2,
-                  outlineColor: 'primary.main',
-                  outlineStyle: 'solid',
-                },
+                opacity: dragFrom === i ? 0.5 : 1,
+                // A line on the side the bullet will land: above when moving up, below when down.
+                boxShadow: (theme) =>
+                  dragFrom !== null && target === i && target !== dragFrom
+                    ? `0 ${target < dragFrom ? -5 : 5}px 0 -2px ${theme.palette.primary.main}`
+                    : 'none',
               }}
             >
-              ⋮⋮
-            </Box>
-            <TextField
-              label={`Bullet ${i + 1}`}
-              value={value}
-              onChange={(e) => onChange(values.map((v, j) => (j === i ? e.target.value : v)))}
-              multiline
-              size="small"
-              fullWidth
-            />
-            <Button
-              size="small"
-              color="inherit"
-              aria-label={`Remove bullet ${i + 1}`}
-              onClick={() => onChange(values.filter((_v, j) => j !== i))}
-            >
-              Remove
-            </Button>
-          </Stack>
-        )
-      })}
+              <Box
+                component="span"
+                ref={(el: HTMLElement | null) => {
+                  handles.current[i] = el
+                }}
+                role="button"
+                tabIndex={0}
+                draggable
+                aria-label={`Move bullet ${i + 1}. Use the up and down arrow keys.`}
+                title="Drag to reorder"
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('text/plain', String(i)) // Firefox needs data to start a drag
+                  const row = e.currentTarget.parentElement
+                  if (row) {
+                    // Drag a picture of the whole row, held where it was grabbed.
+                    const r = row.getBoundingClientRect()
+                    e.dataTransfer.setDragImage(row, e.clientX - r.left, e.clientY - r.top)
+                  }
+                  // Chrome can cancel a drag if the page re-renders during dragstart; update next tick.
+                  setTimeout(() => setDragFrom(i), 0)
+                }}
+                onDragEnd={endDrag}
+                onKeyDown={(e) => {
+                  const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : null
+                  if (to === null || to < 0 || to >= values.length) return
+                  e.preventDefault()
+                  reorder(i, to)
+                  requestAnimationFrame(() => handles.current[to]?.focus()) // keep focus on the moved bullet
+                }}
+                sx={{
+                  px: 0.5,
+                  pt: 1,
+                  color: 'text.secondary',
+                  cursor: 'grab',
+                  userSelect: 'none',
+                  letterSpacing: '-0.3em',
+                  borderRadius: 1,
+                  '&:hover': { color: 'text.primary' },
+                  '&:focus-visible': {
+                    outline: 2,
+                    outlineColor: 'primary.main',
+                    outlineStyle: 'solid',
+                  },
+                }}
+              >
+                ⋮⋮
+              </Box>
+              <TextField
+                label={`Bullet ${i + 1}`}
+                value={value}
+                onChange={(e) => onChange(values.map((v, j) => (j === i ? e.target.value : v)))}
+                multiline
+                size="small"
+                fullWidth
+              />
+              <Button
+                size="small"
+                color="inherit"
+                aria-label={`Remove bullet ${i + 1}`}
+                onClick={() => onChange(values.filter((_v, j) => j !== i))}
+              >
+                Remove
+              </Button>
+            </Stack>
+          )
+        })}
+      </Stack>
       <Box>
         <Button size="small" onClick={() => onChange([...values, ''])}>
           Add bullet
