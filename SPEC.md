@@ -41,6 +41,10 @@ job title, years of experience), saved jobs, one or more resumes (one is the def
   Job dedupe is per user. Client: `/sign-in`, `/create-account` (username + password + profile), signed-in
   pages redirect to `/sign-in` on 401; sign-out clears the RTK Query cache. Extension saves to whoever is
   signed in to the app (reads the session cookie), or shows "Sign in to JobsHub first".
+- **Claude backends** (`AI_BACKEND`): `api` (Claude API, `ANTHROPIC_API_KEY`) or `claude_code` (local
+  `claude -p --json-schema`, no tools, no MCP, empty working directory, uses the CLI's own login with
+  `ANTHROPIC_API_KEY` removed from its environment). `auto` (default) = API if a key is set, else the CLI
+  if installed. Same prompts and Pydantic output schemas for both.
 - Deferred: client tests (Vitest + React Testing Library).
 
 ## Tooling
