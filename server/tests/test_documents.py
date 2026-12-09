@@ -193,3 +193,38 @@ def test_generate_uses_default_or_picked_resume(
     other_job = make_job(other)
     response = other.post(f"/api/jobs/{other_job}/documents", json=body)
     assert response.status_code == 404  # can't tailor from someone else's resume
+
+
+PROMOTED = RESUME.model_copy(
+    update={
+        "experience": [
+            RESUME.experience[0].model_copy(
+                update={"progression": "Associate SE (Jul 2021) → SE I (Feb 2022)"}
+            )
+        ]
+    }
+)
+
+
+def test_old_resume_data_without_progression_still_loads() -> None:
+    data = RESUME.model_dump()
+    del data["experience"][0]["progression"]  # stored before the field existed
+    assert ResumeData.model_validate(data).experience[0].progression == ""
+
+
+def test_progression_shown_with_location_in_docx() -> None:
+    from app.documents import render_resume_docx
+
+    d = docx.Document(io.BytesIO(render_resume_docx(PROMOTED)))
+    texts = [p.text for p in d.paragraphs]
+    assert "Vancouver, BC · Associate SE (Jul 2021) → SE I (Feb 2022)" in texts
+
+
+@needs_tectonic
+def test_progression_shown_with_location_in_pdf() -> None:
+    from app.documents import compile_pdf, render_resume_tex
+
+    pdf = compile_pdf(render_resume_tex(PROMOTED))
+    text = PdfReader(io.BytesIO(pdf)).pages[0].extract_text()
+    assert "Vancouver, BC · Associate SE (Jul 2021) → SE I (Feb 2022)" in text
+    assert "• Associate SE" not in text  # not a bullet

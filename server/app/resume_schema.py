@@ -13,6 +13,13 @@ class Experience(BaseModel):
     company: str
     title: str
     location: str
+    progression: str = Field(
+        default="",
+        description=(
+            "Promotions or title history within this job, copied exactly as written, e.g. "
+            "'Associate SE (Jul 2021) → SE I (Feb 2022)'. Empty if the resume shows none."
+        ),
+    )
     start: str = Field(description="As written on the resume, e.g. 'Jan 2021'")
     end: str = Field(description="e.g. 'Present' or 'Mar 2023'")
     bullets: list[str]
