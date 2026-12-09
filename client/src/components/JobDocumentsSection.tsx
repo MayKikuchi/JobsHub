@@ -10,6 +10,7 @@ import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import Link from '@mui/material/Link'
+import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
@@ -23,10 +24,11 @@ import {
   isNotFoundError,
   useGenerateJobDocumentsMutation,
   useGetJobDocumentsQuery,
-  useGetResumeQuery,
+  useListResumesQuery,
   useSaveJobDocumentsMutation,
   type JobDocuments,
   type ResumeData,
+  type ResumeSummary,
 } from '../api/api'
 import { ErrorMessage } from './ErrorMessage'
 import { JsonEditor } from './JsonEditor'
@@ -39,12 +41,43 @@ function formatSize(bytes: number) {
   return bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`
 }
 
+// Which resume to tailor from; starts on the default.
+function ResumePicker({
+  resumes,
+  value,
+  onChange,
+}: {
+  resumes: ResumeSummary[]
+  value: number
+  onChange: (id: number) => void
+}) {
+  return (
+    <TextField
+      select
+      size="small"
+      label="Tailor from"
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      sx={{ minWidth: 240 }}
+    >
+      {resumes.map((r) => (
+        <MenuItem key={r.id} value={r.id}>
+          {r.name}
+          {r.is_default ? ' (default)' : ''}
+        </MenuItem>
+      ))}
+    </TextField>
+  )
+}
+
 function GenerateButton({
   jobId,
+  resumeId,
   label,
   confirm,
 }: {
   jobId: number
+  resumeId: number
   label: string
   confirm?: boolean
 }) {
@@ -57,7 +90,7 @@ function GenerateButton({
         <Button
           variant={confirm ? 'outlined' : 'contained'}
           loading={isLoading}
-          onClick={() => (confirm ? setConfirmOpen(true) : generate(jobId))}
+          onClick={() => (confirm ? setConfirmOpen(true) : generate({ jobId, resumeId }))}
         >
           {label}
         </Button>
@@ -79,7 +112,7 @@ function GenerateButton({
             variant="contained"
             onClick={() => {
               setConfirmOpen(false)
-              generate(jobId)
+              generate({ jobId, resumeId })
             }}
           >
             Regenerate
@@ -137,16 +170,29 @@ function DocumentsEditor({ jobId, docs }: { jobId: number; docs: JobDocuments })
   )
 }
 
-function DocumentsView({ jobId, docs }: { jobId: number; docs: JobDocuments }) {
+function DocumentsView({
+  jobId,
+  docs,
+  picker,
+  resumeId,
+}: {
+  jobId: number
+  docs: JobDocuments
+  picker: React.ReactNode
+  resumeId: number | undefined
+}) {
   const [tab, setTab] = useState<'resume.pdf' | 'cover_letter.pdf'>('resume.pdf')
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, alignItems: 'flex-start' }}>
         <Button variant="contained" href={`/api/jobs/${jobId}/documents/zip`}>
           Download all (.zip)
         </Button>
-        <GenerateButton jobId={jobId} label="Regenerate" confirm />
+        {picker}
+        {resumeId !== undefined && (
+          <GenerateButton jobId={jobId} resumeId={resumeId} label="Regenerate" confirm />
+        )}
       </Stack>
 
       <Box>
@@ -209,7 +255,13 @@ function DocumentsView({ jobId, docs }: { jobId: number; docs: JobDocuments }) {
 
 export function JobDocumentsSection({ jobId }: { jobId: number }) {
   const { data: docs, error, isLoading } = useGetJobDocumentsQuery(jobId)
-  const { data: master, error: resumeError } = useGetResumeQuery()
+  const { data: resumes } = useListResumesQuery()
+  const [picked, setPicked] = useState<number>()
+  const resumeId = picked ?? resumes?.find((r) => r.is_default)?.id
+  const picker =
+    resumes && resumes.length > 1 && resumeId !== undefined ? (
+      <ResumePicker resumes={resumes} value={resumeId} onChange={setPicked} />
+    ) : null
 
   return (
     <Box component="section" aria-label="Application documents">
@@ -218,17 +270,25 @@ export function JobDocumentsSection({ jobId }: { jobId: number }) {
       </Typography>
       {isLoading && <CircularProgress aria-label="Loading documents" />}
       {error && !isNotFoundError(error) && <ErrorMessage />}
-      {docs && <DocumentsView jobId={jobId} docs={docs} />}
+      {docs && <DocumentsView jobId={jobId} docs={docs} picker={picker} resumeId={resumeId} />}
       {isNotFoundError(error) &&
-        (isNotFoundError(resumeError) ? (
+        resumes &&
+        (resumeId === undefined ? (
           <Typography>
             <Link component={RouterLink} to="/settings?tab=resume">
-              Upload your resume
+              Make or upload a resume
             </Link>{' '}
             first, then come back to generate a tailored resume and cover letter.
           </Typography>
         ) : (
-          master && <GenerateButton jobId={jobId} label="Generate tailored resume & cover letter" />
+          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, alignItems: 'flex-start' }}>
+            {picker}
+            <GenerateButton
+              jobId={jobId}
+              resumeId={resumeId}
+              label="Generate tailored resume & cover letter"
+            />
+          </Stack>
         ))}
     </Box>
   )
