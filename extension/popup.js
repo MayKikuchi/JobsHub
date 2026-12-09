@@ -46,6 +46,29 @@ async function init() {
     'Check the fields, then save. Tip: select the description text first for a cleaner capture.'
   $('form').hidden = false
   $('title').focus()
+  checkAlreadySaved()
+}
+
+// If this posting is already in JobsHub, say so and disable Save.
+async function checkAlreadySaved() {
+  try {
+    const { readFrom, ...job } = captured // eslint-disable-line no-unused-vars
+    const result = await chrome.runtime.sendMessage({
+      type: 'lookup-job',
+      job: { ...job, location: job.location || null },
+    })
+    if (!(result.ok && result.body && result.body.job)) return
+    const jobId = result.body.job.id
+    $('save').disabled = true
+    $('save').textContent = 'Already saved'
+    showResult('Already in JobsHub. <a href="#" id="open">Open in JobsHub</a>')
+    $('open').addEventListener('click', (e) => {
+      e.preventDefault()
+      openInApp(jobId)
+    })
+  } catch {
+    // keep Save available
+  }
 }
 
 function escapeHtml(s) {

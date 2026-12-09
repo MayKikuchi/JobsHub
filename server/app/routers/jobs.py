@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentUser
 from app.db import get_db
 from app.models import Job
-from app.schemas import JobIn, JobOut, JobSaveResult, JobStatus, JobUpdate
+from app.schemas import JobIn, JobLookupResult, JobOut, JobSaveResult, JobStatus, JobUpdate
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -46,6 +46,15 @@ def list_jobs(
     else:
         query = query.where(Job.status != "archived")
     return list(db.scalars(query))
+
+
+@router.post("/lookup", response_model=JobLookupResult)
+def lookup_job(body: JobIn, db: DbSession, user: CurrentUser) -> JobLookupResult:
+    """Is this posting already saved? Same matching as saving, but never creates anything.
+    POST because the body is a whole posting (the extension sends what it read from the page)."""
+    key = dedupe_key(body)
+    job = db.scalars(select(Job).where(Job.user_id == user.id, Job.dedupe_key == key)).first()
+    return JobLookupResult(job=JobOut.model_validate(job) if job else None)
 
 
 @router.post("", response_model=JobSaveResult)

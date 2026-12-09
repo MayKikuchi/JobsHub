@@ -9,6 +9,8 @@ job title, years of experience), saved jobs, one or more resumes (one is the def
 - Server: SQLAlchemy 2 + Alembic migrations; pytest runs against `jobshub_test` (each test rolled back).
 - Jobs inbox: `job` table; `GET/POST /api/jobs`, `GET/PATCH/DELETE /api/jobs/{id}`. Saving the same posting
   twice returns the existing job (dedupe by source external id, else title|company|location).
+  `POST /api/jobs/lookup` (same body and matching as save, never creates) returns `{job | null}`; the
+  extension uses it to show a disabled "✓ In JobsHub" button and an Open link for already-saved jobs.
   Statuses: saved → applied (records `applied_at` once) → interviewing → offer / rejected; archived is hidden
   from the default list. Client: `/home` inbox with status tabs + manual "Add job"; `/jobs/:id` detail
   (status, apply links, notes, description, delete).
