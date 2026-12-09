@@ -1,6 +1,5 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
@@ -28,17 +27,9 @@ export function SettingsPage() {
   return (
     <PageContainer maxWidth="md">
       <Stack spacing={3}>
-        <Stack
-          direction="row"
-          sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
-        >
-          <Typography variant="h4" component="h1" color="primary.dark">
-            Profile & settings
-          </Typography>
-          <Button variant="contained" onClick={() => setMakeOpen(true)}>
-            Make Resume
-          </Button>
-        </Stack>
+        <Typography variant="h4" component="h1" color="primary.dark">
+          Profile & settings
+        </Typography>
         <Tabs value={tab} onChange={(_e, value: SettingsTab) => setParams({ tab: value })}>
           <Tab value="profile" label="Profile" />
           <Tab value="resume" label="Resumes" />
