@@ -9,12 +9,17 @@ import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import Radio from '@mui/material/Radio'
+import RadioGroup from '@mui/material/RadioGroup'
 import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useRef, useState } from 'react'
 
 import {
   errorDetail,
+  useConvertResumeMutation,
   useDeleteResumeMutation,
   useGetResumeQuery,
   useListResumesQuery,
@@ -26,9 +31,26 @@ import { ErrorMessage } from './ErrorMessage'
 import { PdfPreview } from './PdfPreview'
 import { ResumeBuilderDialog } from './ResumeBuilderDialog'
 
+// Pick a file, then choose how to store it: read by Claude (editable) or kept as-is.
 function UploadButton() {
   const input = useRef<HTMLInputElement>(null)
   const [upload, { isLoading, error }] = useUploadResumeMutation()
+  const [file, setFile] = useState<File | null>(null)
+  const [name, setName] = useState('')
+  const [mode, setMode] = useState<'parse' | 'as-is'>('parse')
+  const [reading, setReading] = useState(false) // which message to show while uploading
+
+  async function submit() {
+    if (!file) return
+    const parse = mode === 'parse'
+    setReading(parse)
+    setFile(null)
+    try {
+      await upload({ file, name: name.trim() || undefined, parse }).unwrap()
+    } catch {
+      // Shown below via `error`.
+    }
+  }
 
   return (
     <Box>
@@ -38,20 +60,72 @@ function UploadButton() {
         accept=".pdf,.docx"
         hidden
         onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) upload({ file })
+          const picked = e.target.files?.[0]
+          if (picked) {
+            setFile(picked)
+            setName(picked.name.replace(/\.[^.]+$/, ''))
+          }
           e.target.value = ''
         }}
       />
       <Button variant="outlined" loading={isLoading} onClick={() => input.current?.click()}>
         Upload resume
       </Button>
-      {isLoading && (
+      {isLoading && reading && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           Reading your resume with Claude… this can take up to a minute.
         </Typography>
       )}
       {error && <ErrorMessage message={errorDetail(error)} />}
+
+      <Dialog open={file !== null} onClose={() => setFile(null)} maxWidth="sm" fullWidth>
+        <DialogTitle>Upload {file?.name}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <TextField
+              label="Resume name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              helperText="Only you see this."
+            />
+            <RadioGroup value={mode} onChange={(e) => setMode(e.target.value as 'parse' | 'as-is')}>
+              <FormControlLabel
+                value="parse"
+                control={<Radio />}
+                label={
+                  <Box sx={{ py: 1 }}>
+                    <Typography>Read it with Claude (recommended)</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Converts it to the ATS-friendly template so you can edit and preview it here.
+                      Takes up to a minute.
+                    </Typography>
+                  </Box>
+                }
+              />
+              <FormControlLabel
+                value="as-is"
+                control={<Radio />}
+                label={
+                  <Box sx={{ py: 1 }}>
+                    <Typography>Keep my file as-is</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Stores your file exactly as it is; nothing is sent to Claude now. When you
+                      generate documents for a job, Claude reads its text then. You can convert it
+                      later to make it editable.
+                    </Typography>
+                  </Box>
+                }
+              />
+            </RadioGroup>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setFile(null)}>Cancel</Button>
+          <Button variant="contained" onClick={submit}>
+            Upload
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }
@@ -67,6 +141,9 @@ function EditResumeDialog({ id, onClose }: { id: number; onClose: () => void }) 
 function ResumeCard({ resume }: { resume: ResumeSummary }) {
   const [setDefault, defaultState] = useSetDefaultResumeMutation()
   const [remove, removeState] = useDeleteResumeMutation()
+  const [convert, convertState] = useConvertResumeMutation()
+  // As-is Word files have no PDF to preview; as-is PDFs preview as the original file.
+  const canPreview = resume.parsed || resume.original_media_type === 'application/pdf'
   const [mode, setMode] = useState<'idle' | 'preview' | 'edit' | 'delete'>('idle')
   const close = () => setMode('idle')
 
@@ -78,6 +155,7 @@ function ResumeCard({ resume }: { resume: ResumeSummary }) {
             {resume.name}
           </Typography>
           {resume.is_default && <Chip label="Default" color="primary" size="small" />}
+          {!resume.parsed && <Chip label="Original file" variant="outlined" size="small" />}
         </Stack>
         <Typography variant="body2" color="text.secondary">
           {resume.source_filename ? `Uploaded from ${resume.source_filename}` : 'Made in JobsHub'} ·
@@ -89,8 +167,19 @@ function ResumeCard({ resume }: { resume: ResumeSummary }) {
         </Typography>
       </CardContent>
       <CardActions sx={{ flexWrap: 'wrap' }}>
-        <Button onClick={() => setMode('preview')}>Preview</Button>
-        <Button onClick={() => setMode('edit')}>Edit</Button>
+        {canPreview && <Button onClick={() => setMode('preview')}>Preview</Button>}
+        {resume.parsed ? (
+          <Button onClick={() => setMode('edit')}>Edit</Button>
+        ) : (
+          <Button loading={convertState.isLoading} onClick={() => convert(resume.id)}>
+            Convert with Claude
+          </Button>
+        )}
+        {resume.original_media_type && (
+          <Button href={`/api/resumes/${resume.id}/original?download=true`}>
+            Download original
+          </Button>
+        )}
         {!resume.is_default && (
           <Button loading={defaultState.isLoading} onClick={() => setDefault(resume.id)}>
             Make default
@@ -101,6 +190,12 @@ function ResumeCard({ resume }: { resume: ResumeSummary }) {
         </Button>
       </CardActions>
       {(defaultState.isError || removeState.isError) && <ErrorMessage />}
+      {convertState.isLoading && (
+        <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1 }}>
+          Reading your resume with Claude… this can take up to a minute.
+        </Typography>
+      )}
+      {convertState.error && <ErrorMessage message={errorDetail(convertState.error)} />}
 
       <Dialog open={mode === 'preview'} onClose={close} maxWidth="md" fullWidth>
         <DialogTitle>{resume.name}</DialogTitle>

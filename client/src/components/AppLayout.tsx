@@ -41,7 +41,7 @@ function ProfileMenu({ username, jobTitle }: { username: string; jobTitle: strin
   const defaultId = resumes?.find((r) => r.is_default)?.id
   const { data: resume } = useGetResumeQuery(defaultId ?? 0, { skip: defaultId === undefined })
   const [logout] = useLogoutMutation()
-  const name = resume?.data.name || username
+  const name = resume?.data?.name || username
   const go = (to: string) => {
     setAnchor(null)
     navigate(to)

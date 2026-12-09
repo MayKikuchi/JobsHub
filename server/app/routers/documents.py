@@ -176,7 +176,8 @@ def generate_documents(
         )
     try:
         tailored = ai.tailor_documents(
-            master=ResumeData.model_validate(master.data),
+            # As-is uploads have no structured data: tailor from the file's text instead.
+            master=ResumeData.model_validate(master.data) if master.parsed else master.source_text,
             additional_context=master.additional_context,
             job_title=job.title,
             company=job.company,

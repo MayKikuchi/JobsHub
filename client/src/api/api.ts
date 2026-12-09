@@ -88,10 +88,12 @@ export type ResumeSummary = {
   name: string
   is_default: boolean
   source_filename: string // '' = made in JobsHub
+  parsed: boolean // false = uploaded as-is: original file only, not editable until converted
+  original_media_type: string // '' = no uploaded file kept
   created_at: string
   updated_at: string
 }
-export type Resume = ResumeSummary & { data: ResumeData; additional_context: string }
+export type Resume = ResumeSummary & { data: ResumeData | null; additional_context: string }
 export type ResumeInput = { name: string; data: ResumeData; additional_context: string }
 export type DocumentFileInfo = {
   name: string
@@ -192,10 +194,12 @@ export const api = createApi({
       query: (body) => ({ url: '/resumes', method: 'POST', body }),
       invalidatesTags: [{ type: 'Resume', id: 'LIST' }],
     }),
-    uploadResume: build.mutation<Resume, { file: File; name?: string }>({
-      query: ({ file, name }) => {
+    // parse: true = Claude converts it to editable data; false = keep the file as-is.
+    uploadResume: build.mutation<Resume, { file: File; name?: string; parse: boolean }>({
+      query: ({ file, name, parse }) => {
         const body = new FormData()
         body.append('file', file)
+        body.append('parse', String(parse))
         if (name) body.append('name', name)
         return { url: '/resumes/upload', method: 'POST', body }
       },
@@ -204,6 +208,14 @@ export const api = createApi({
     updateResume: build.mutation<Resume, { id: number; changes: Partial<ResumeInput> }>({
       query: ({ id, changes }) => ({ url: `/resumes/${id}`, method: 'PATCH', body: changes }),
       invalidatesTags: (_r, _error, { id }) => [
+        { type: 'Resume', id },
+        { type: 'Resume', id: 'LIST' },
+      ],
+    }),
+    // Claude converts an as-is upload into editable data.
+    convertResume: build.mutation<Resume, number>({
+      query: (id) => ({ url: `/resumes/${id}/convert`, method: 'POST' }),
+      invalidatesTags: (_r, _error, id) => [
         { type: 'Resume', id },
         { type: 'Resume', id: 'LIST' },
       ],
@@ -272,6 +284,7 @@ export const {
   useCreateResumeMutation,
   useUploadResumeMutation,
   useUpdateResumeMutation,
+  useConvertResumeMutation,
   useSetDefaultResumeMutation,
   useDeleteResumeMutation,
   usePreviewResumePdfMutation,
