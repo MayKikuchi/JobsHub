@@ -37,6 +37,9 @@ TAILOR_SYSTEM = """You are an expert technical recruiter and resume writer. You 
 engineer's resume and write a cover letter for one specific job, optimized for applicant tracking
 systems (ATS) and AI resume screeners, while staying strictly truthful.
 
+The master resume comes either as structured JSON (<master_resume>) or as plain text extracted
+from the candidate's file (<master_resume_text>); treat both as the same source of truth.
+
 Truthfulness rules (most important; never break these):
 - Use ONLY facts found in the candidate's master resume and additional context. Never invent
   employers, titles, dates, degrees, certifications, technologies, metrics, or achievements.
@@ -191,16 +194,19 @@ def parse_resume(resume_text: str) -> ResumeData:
 
 
 def tailor_documents(
-    master: ResumeData,
+    master: ResumeData | str,
     additional_context: str,
     job_title: str,
     company: str,
     location: str | None,
     job_description: str,
 ) -> TailoredDocuments:
-    prompt = f"""<master_resume>
-{master.model_dump_json(indent=2)}
-</master_resume>
+    # A string is the plain text of a resume uploaded as-is (not converted to structured data).
+    if isinstance(master, str):
+        source = f"<master_resume_text>\n{master}\n</master_resume_text>"
+    else:
+        source = f"<master_resume>\n{master.model_dump_json(indent=2)}\n</master_resume>"
+    prompt = f"""{source}
 
 <additional_context>
 {additional_context or "(none)"}

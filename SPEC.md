@@ -26,6 +26,11 @@ job title, years of experience), saved jobs, one or more resumes (one is the def
   API: `GET/POST /api/resumes`, `POST /api/resumes/upload` (multipart `file`, optional `name`; Claude
   parses it), `POST /api/resumes/preview.pdf` (render unsaved ResumeData), `GET/PATCH/DELETE
   /api/resumes/{id}`, `POST /api/resumes/{id}/default`, `GET /api/resumes/{id}/preview.pdf`.
+  Uploads choose `parse` (multipart field, default true). `parse=false` keeps the file as-is: no
+  Claude call, `parsed=false`, `data` null; tailoring then sends the extracted text
+  (`<master_resume_text>`). `POST /api/resumes/{id}/convert` parses it later. Every upload stores the
+  original bytes (`source_file`); `GET /api/resumes/{id}/original[?download=true]` returns them. An as-is
+  PDF previews as the original; an as-is DOCX has no preview (409).
   `POST /api/jobs/{id}/documents` takes optional `{"resume_id"}` (default resume otherwise).
   Client: Resumes tab lists cards (preview, edit, make default, delete). **Make Resume** is a stepper
   dialog in the ATS template's section order (Start → Contact → Summary → Experience → Projects →

@@ -3,7 +3,17 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.test_documents import RESUME, add_resume, docx_upload, fake_ai, needs_tectonic
+from app import ai
+from app.documents import compile_pdf, render_resume_tex
+from tests.test_documents import (
+    RESUME,
+    TAILORED,
+    add_resume,
+    docx_upload,
+    fake_ai,
+    make_job,
+    needs_tectonic,
+)
 
 __all__ = ["fake_ai"]  # fixture re-used from test_documents
 
@@ -86,7 +96,15 @@ def test_preview_unsaved_resume(client: TestClient) -> None:
 
 @pytest.mark.parametrize(
     ("method", "suffix"),
-    [("GET", ""), ("PATCH", ""), ("DELETE", ""), ("POST", "/default"), ("GET", "/preview.pdf")],
+    [
+        ("GET", ""),
+        ("PATCH", ""),
+        ("DELETE", ""),
+        ("POST", "/default"),
+        ("GET", "/preview.pdf"),
+        ("GET", "/original"),
+        ("POST", "/convert"),
+    ],
 )
 def test_other_users_resumes_are_not_found(
     client: TestClient, make_client: Callable[[str], TestClient], method: str, suffix: str
@@ -98,3 +116,75 @@ def test_other_users_resumes_are_not_found(
     assert response.status_code == 404
     assert other.get("/api/resumes").json() == []
     assert summaries(client) == [("Main", True)]  # unchanged
+
+
+def upload_as_is(client: TestClient, filename: str, content: bytes) -> dict:
+    files = {"file": (filename, content, "application/octet-stream")}
+    response = client.post("/api/resumes/upload", files=files, data={"parse": "false"})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_upload_as_is_skips_claude_and_keeps_the_file(
+    client: TestClient, fake_ai: list[str]
+) -> None:
+    content = docx_upload()
+    body = upload_as_is(client, "Mine.docx", content)
+    assert fake_ai == []  # nothing sent to Claude
+    assert body["parsed"] is False
+    assert body["data"] is None
+    assert body["original_media_type"].endswith("wordprocessingml.document")
+
+    original = client.get(f"/api/resumes/{body['id']}/original?download=true")
+    assert original.content == content  # byte for byte
+    assert original.headers["content-disposition"] == 'attachment; filename="Mine.docx"'
+    # A Word file can't be shown inline as a PDF preview.
+    assert client.get(f"/api/resumes/{body['id']}/preview.pdf").status_code == 409
+
+
+def test_parsed_upload_also_keeps_the_original(client: TestClient, fake_ai: list[str]) -> None:
+    content = docx_upload()
+    files = {"file": ("r.docx", content, "application/octet-stream")}
+    body = client.post("/api/resumes/upload", files=files).json()
+    assert body["parsed"] is True
+    assert client.get(f"/api/resumes/{body['id']}/original").content == content
+
+
+def test_made_resume_has_no_original(client: TestClient) -> None:
+    resume_id = add_resume(client)
+    assert client.get(f"/api/resumes/{resume_id}").json()["original_media_type"] == ""
+    assert client.get(f"/api/resumes/{resume_id}/original").status_code == 404
+
+
+@needs_tectonic
+def test_as_is_pdf_previews_as_the_original(client: TestClient) -> None:
+    pdf = compile_pdf(render_resume_tex(RESUME))
+    body = upload_as_is(client, "Mine.pdf", pdf)
+    assert client.get(f"/api/resumes/{body['id']}/preview.pdf").content == pdf
+
+
+def test_convert_with_claude_makes_it_editable(client: TestClient, fake_ai: list[str]) -> None:
+    body = upload_as_is(client, "Mine.docx", docx_upload())
+    converted = client.post(f"/api/resumes/{body['id']}/convert")
+    assert converted.status_code == 200
+    assert converted.json()["parsed"] is True
+    assert converted.json()["data"]["name"] == "Jane Doe"
+    assert "built APIs in Python" in fake_ai[0]  # Claude read the stored text
+    assert client.get(f"/api/resumes/{body['id']}/original").status_code == 200  # still kept
+
+
+def test_tailoring_an_as_is_resume_uses_its_text(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received: list[object] = []
+
+    def tailor_documents(**kwargs: object) -> object:
+        received.append(kwargs["master"])
+        return TAILORED
+
+    monkeypatch.setattr(ai, "tailor_documents", tailor_documents)
+    monkeypatch.setattr("app.routers.documents._render_files", lambda *a: {})
+    upload_as_is(client, "Mine.docx", docx_upload())  # first resume = default
+    response = client.post(f"/api/jobs/{make_job(client)}/documents")
+    assert response.status_code == 200, response.text
+    assert isinstance(received[0], str) and "built APIs in Python" in received[0]

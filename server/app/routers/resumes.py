@@ -1,9 +1,11 @@
-"""A user's resumes: upload (Claude parses it), make/edit in the app, pick a default, preview."""
+"""A user's resumes: upload (read by Claude, or kept as-is), make/edit in the app, pick a default,
+preview. As-is uploads (`parsed` false) have no structured data: they can't be edited until
+converted, and tailoring reads their extracted text instead."""
 
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -20,6 +22,10 @@ router = APIRouter(prefix="/api/resumes", tags=["resumes"])
 DbSession = Annotated[Session, Depends(get_db)]
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ResumeName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+MEDIA_TYPES = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
 
 
 class ResumeSummary(BaseModel):
@@ -27,12 +33,16 @@ class ResumeSummary(BaseModel):
     name: str
     is_default: bool
     source_filename: str
+    # False = uploaded as-is (original file only; not editable until converted with Claude).
+    parsed: bool
+    # Media type of the stored original upload, or "" if there is none.
+    original_media_type: str
     created_at: datetime
     updated_at: datetime
 
 
 class ResumeOut(ResumeSummary):
-    data: ResumeData
+    data: ResumeData | None  # None when not parsed
     additional_context: str
 
 
@@ -82,15 +92,23 @@ def _add(db: Session, resume: MasterResume) -> MasterResume:
     return resume
 
 
+def _summary_fields(r: MasterResume) -> dict:
+    return {
+        "id": r.id,
+        "name": r.name,
+        "is_default": r.is_default,
+        "source_filename": r.source_filename,
+        "parsed": r.parsed,
+        "original_media_type": r.source_media_type if r.source_file is not None else "",
+        "created_at": r.created_at,
+        "updated_at": r.updated_at,
+    }
+
+
 def _out(r: MasterResume) -> ResumeOut:
     return ResumeOut(
-        id=r.id,
-        name=r.name,
-        is_default=r.is_default,
-        source_filename=r.source_filename,
-        created_at=r.created_at,
-        updated_at=r.updated_at,
-        data=ResumeData.model_validate(r.data),
+        **_summary_fields(r),
+        data=ResumeData.model_validate(r.data) if r.parsed else None,
         additional_context=r.additional_context,
     )
 
@@ -104,19 +122,18 @@ def _pdf(data: ResumeData) -> Response:
 
 
 @router.get("", response_model=list[ResumeSummary])
-def list_resumes(db: DbSession, user: CurrentUser) -> list[MasterResume]:
+def list_resumes(db: DbSession, user: CurrentUser) -> list[ResumeSummary]:
     """Default first, then most recently updated."""
-    return list(
-        db.scalars(
-            select(MasterResume)
-            .where(MasterResume.user_id == user.id)
-            .order_by(
-                MasterResume.is_default.desc(),
-                MasterResume.updated_at.desc(),
-                MasterResume.id.desc(),
-            )
+    resumes = db.scalars(
+        select(MasterResume)
+        .where(MasterResume.user_id == user.id)
+        .order_by(
+            MasterResume.is_default.desc(),
+            MasterResume.updated_at.desc(),
+            MasterResume.id.desc(),
         )
     )
+    return [ResumeSummary(**_summary_fields(r)) for r in resumes]
 
 
 @router.post("", response_model=ResumeOut, status_code=201)
@@ -139,15 +156,17 @@ def upload_resume(
     db: DbSession,
     user: CurrentUser,
     name: Annotated[str | None, Form(max_length=100)] = None,
+    parse: Annotated[bool, Form()] = True,
 ) -> ResumeOut:
-    """Upload a PDF/DOCX resume; Claude converts it to structured data (adds a new resume)."""
+    """Upload a PDF/DOCX resume (adds a new resume). parse=True: Claude converts it to structured,
+    editable data. parse=False: keep the file as-is; nothing is sent to Claude now."""
     content = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=400, detail="File is larger than 10 MB.")
     filename = file.filename or "resume"
     try:
-        text = extract_text(filename, content)
-        data = ai.parse_resume(text)
+        text = extract_text(filename, content)  # also rejects anything but PDF/DOCX
+        data = ai.parse_resume(text).model_dump() if parse else {}
     except DocumentError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ai.AIError as exc:
@@ -158,7 +177,10 @@ def upload_resume(
         name=(name or "").strip() or filename.rsplit(".", 1)[0][:100],
         source_filename=filename,
         source_text=text,
-        data=data.model_dump(),
+        source_file=content,
+        source_media_type=MEDIA_TYPES[filename.rsplit(".", 1)[-1].lower()],
+        parsed=parse,
+        data=data,
         additional_context="",
     )
     return _out(_add(db, resume))
@@ -184,6 +206,7 @@ def update_resume(
         resume.name = body.name
     if body.data is not None:
         resume.data = body.data.model_dump()
+        resume.parsed = True
     if body.additional_context is not None:
         resume.additional_context = body.additional_context
     db.commit()
@@ -220,5 +243,46 @@ def delete_resume(resume_id: int, db: DbSession, user: CurrentUser) -> None:
 
 @router.get("/{resume_id}/preview.pdf")
 def preview_resume(resume_id: int, db: DbSession, user: CurrentUser) -> Response:
+    """The resume rendered with the template; an as-is PDF upload previews as the original file."""
     resume = get_resume_or_404(db, resume_id, user.id)
-    return _pdf(ResumeData.model_validate(resume.data))
+    if resume.parsed:
+        return _pdf(ResumeData.model_validate(resume.data))
+    if resume.source_file is not None and resume.source_media_type == MEDIA_TYPES["pdf"]:
+        return Response(resume.source_file, media_type=MEDIA_TYPES["pdf"])
+    raise HTTPException(
+        status_code=409, detail="This resume is a Word file kept as-is. Download it to view it."
+    )
+
+
+@router.get("/{resume_id}/original")
+def get_original(
+    resume_id: int,
+    db: DbSession,
+    user: CurrentUser,
+    download: Annotated[bool, Query()] = False,
+) -> Response:
+    """The uploaded file, byte for byte."""
+    resume = get_resume_or_404(db, resume_id, user.id)
+    if resume.source_file is None:
+        raise HTTPException(status_code=404, detail="This resume has no uploaded file.")
+    disposition = "attachment" if download else "inline"
+    filename = resume.source_filename.replace('"', "")
+    return Response(
+        resume.source_file,
+        media_type=resume.source_media_type,
+        headers={"Content-Disposition": f'{disposition}; filename="{filename}"'},
+    )
+
+
+@router.post("/{resume_id}/convert", response_model=ResumeOut)
+def convert_resume(resume_id: int, db: DbSession, user: CurrentUser) -> ResumeOut:
+    """Have Claude convert an as-is upload into structured, editable data (keeps the original)."""
+    resume = get_resume_or_404(db, resume_id, user.id)
+    try:
+        resume.data = ai.parse_resume(resume.source_text).model_dump()
+    except ai.AIError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    resume.parsed = True
+    db.commit()
+    db.refresh(resume)
+    return _out(resume)

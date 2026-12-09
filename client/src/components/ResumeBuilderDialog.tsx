@@ -274,7 +274,9 @@ export function ResumeBuilderDialog({
   const editing = resume !== undefined
 
   const { data: resumes = [] } = useListResumesQuery()
-  const defaultSummary = resumes.find((r) => r.is_default)
+  // As-is uploads have no structured data to copy from.
+  const copyable = resumes.filter((r) => r.parsed)
+  const defaultSummary = resumes.find((r) => r.is_default && r.parsed)
   const { data: defaultResume } = useGetResumeQuery(defaultSummary?.id ?? 0, {
     skip: editing || !defaultSummary,
   })
@@ -284,7 +286,9 @@ export function ResumeBuilderDialog({
   const [renderPreview, previewState] = usePreviewResumePdfMutation()
 
   const [draft, setDraft] = useState<Draft>(() =>
-    resume ? draftFromResume(resume.name, resume.data, resume.additional_context) : blankDraft(),
+    resume?.data
+      ? draftFromResume(resume.name, resume.data, resume.additional_context)
+      : blankDraft(),
   )
   const [stepIndex, setStepIndex] = useState(0)
   const [visited, setVisited] = useState(editing ? STEPS.length - 1 : 0)
@@ -310,18 +314,20 @@ export function ResumeBuilderDialog({
       setProblems(found)
       if (found.length > 0) return
       // Blank resumes still get name/contact from the default resume, so they needn't be retyped.
-      if (step === 'start' && startFrom === 'blank' && !editing && defaultResume && !draft.name) {
-        setDraft((d) => ({ ...blankDraft(defaultResume.data), resumeName: d.resumeName }))
+      const defaultData = defaultResume?.data
+      if (step === 'start' && startFrom === 'blank' && !editing && defaultData && !draft.name) {
+        setDraft((d) => ({ ...blankDraft(defaultData), resumeName: d.resumeName }))
       }
       if (step === 'start' && startFrom !== 'blank') {
         const source = await loadResume(startFrom)
           .unwrap()
           .catch(() => undefined)
-        if (!source) {
+        const sourceData = source?.data
+        if (!source || !sourceData) {
           setProblems(["Couldn't load that resume. Try again."])
           return
         }
-        setDraft((d) => draftFromResume(d.resumeName, source.data, source.additional_context))
+        setDraft((d) => draftFromResume(d.resumeName, sourceData, source.additional_context))
         setStartFrom('blank') // copied once; further edits are kept
       }
     }
@@ -396,7 +402,7 @@ export function ResumeBuilderDialog({
                 helperText="Only you see this, e.g. 'Backend' or 'Full-stack'."
                 autoFocus
               />
-              {!editing && resumes.length > 0 && (
+              {!editing && copyable.length > 0 && (
                 <RadioGroup
                   value={String(startFrom)}
                   onChange={(e) =>
@@ -408,7 +414,7 @@ export function ResumeBuilderDialog({
                     control={<Radio />}
                     label="Start blank (contact info is filled in from your default resume)"
                   />
-                  {resumes.map((r) => (
+                  {copyable.map((r) => (
                     <FormControlLabel
                       key={r.id}
                       value={String(r.id)}
