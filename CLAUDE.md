@@ -15,7 +15,7 @@ Job-search app. Multi-user (username + password accounts), runs locally. Current
 - Every behavior change gets unit tests in that side's own tests dir.
 - Mock external APIs in tests; never hit the network.
 - Secrets go in `.env` (gitignored). Never hardcode keys or allowed origins.
-- Claude API: `server/app/ai.py` only (model from settings, default `claude-opus-5-5`). Tests must mock `app.ai` functions; never call the real API in tests.
+- Claude: `server/app/ai.py` only (model from settings, default `claude-opus-5-5`). Two backends behind `_parse`: the Claude API and the local Claude Code CLI (`AI_BACKEND`). Tests must mock `app.ai` functions or `subprocess.run`; never call the real API or CLI in tests (conftest's `no_real_claude` enforces this).
 - Generated resumes/cover letters must never invent experience; keep the truthfulness rules in `ai.py`.
 - Python: type hints everywhere. TS: strict mode.
 - Client UI: use MUI components and follow Material Design guidelines. Colors come only from
