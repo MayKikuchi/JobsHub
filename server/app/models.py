@@ -117,7 +117,12 @@ class MasterResume(Base):
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     source_filename: Mapped[str] = mapped_column(String(300), default="")
     source_text: Mapped[str] = mapped_column(Text, default="")
-    data: Mapped[dict] = mapped_column(JSONB)  # ResumeData
+    # The uploaded file, byte for byte (None for resumes made in the app).
+    source_file: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    source_media_type: Mapped[str] = mapped_column(String(200), default="")
+    # False = uploaded as-is: `data` is empty and tailoring reads `source_text` instead.
+    parsed: Mapped[bool] = mapped_column(Boolean, default=True)
+    data: Mapped[dict] = mapped_column(JSONB)  # ResumeData, or {} when not parsed
     # Extra truthful facts the AI may use (projects, skills, achievements not on the resume).
     additional_context: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
