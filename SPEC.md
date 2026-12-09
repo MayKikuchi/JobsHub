@@ -2,7 +2,7 @@
 
 ## Goal
 A local, multi-user app: each user has an account (username + password), a profile (city, target
-job title, years of experience), saved jobs, a master resume, and tailored documents.
+job title, years of experience), saved jobs, one or more resumes (one is the default), and tailored documents.
 
 ## Status
 - Profile is fully connected: client → Vite proxy → FastAPI → PostgreSQL 18 (`jobshub_dev`).
@@ -18,8 +18,21 @@ job title, years of experience), saved jobs, a master resume, and tailored docum
   standard headings, real text) → PDF via tectonic, plus DOCX and job_description.md. All files are
   stored in Postgres (`document_file`), previewed in the job page, downloadable individually
   (Name_Resume.pdf) or as a zip folder. Edits re-render the files.
-- Profile menu: avatar (resume initials) at the top right → Profile & settings (`/settings?tab=profile`, edit
-  city/title/YOE), Resume (`/settings?tab=resume`; `/resume` redirects), Sign out (clears the RTK Query cache).
+- Profile menu: avatar (default resume's initials) at the top right → Profile & settings
+  (`/settings?tab=profile`, edit city/title/YOE), Resumes (`/settings?tab=resume`; `/resume` redirects),
+  Make Resume (`/settings?tab=resume&make=1`), Sign out (clears the RTK Query cache).
+- **Multiple resumes:** `master_resume` has `name` and `is_default` (partial unique index: one default per
+  user; a user's first resume becomes default; deleting the default promotes the most recently updated).
+  API: `GET/POST /api/resumes`, `POST /api/resumes/upload` (multipart `file`, optional `name`; Claude
+  parses it), `POST /api/resumes/preview.pdf` (render unsaved ResumeData), `GET/PATCH/DELETE
+  /api/resumes/{id}`, `POST /api/resumes/{id}/default`, `GET /api/resumes/{id}/preview.pdf`.
+  `POST /api/jobs/{id}/documents` takes optional `{"resume_id"}` (default resume otherwise).
+  Client: Resumes tab lists cards (preview, edit, make default, delete). **Make Resume** is a stepper
+  dialog in the ATS template's section order (Start → Contact → Summary → Experience → Projects →
+  Education → Skills → Review with PDF preview). Template-driven defaults: 3 bullet fields per job,
+  2 per project (add/remove allowed). Start blank (contact copied from the default) or copy an existing
+  resume. Editing a resume reuses the same dialog. Job page has a "Tailor from" picker (default
+  preselected) when there is more than one resume.
 - **Multi-user:** `app_user` (username unique, stored lowercase, 3–30 `[a-z0-9_]`; password ≥ 8, scrypt-hashed) +
   `user_session` (SHA-256 of an opaque token, 30-day expiry). Session token in an httpOnly SameSite=Lax cookie
   (`jobshub_session`; `COOKIE_SECURE=true` when hosted over HTTPS) or `Authorization: Bearer` (extension).
