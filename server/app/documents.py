@@ -173,8 +173,9 @@ def render_resume_docx(r: ResumeData) -> bytes:
             dates = " – ".join(x for x in [job.start, job.end] if x)
             if dates:
                 p.add_run(f"    {dates}")
-            if job.location:
-                d.add_paragraph(job.location).runs[0].italic = True
+            subtitle = " · ".join(x for x in [job.location, job.progression] if x)
+            if subtitle:
+                d.add_paragraph(subtitle).runs[0].italic = True
             for b in job.bullets:
                 d.add_paragraph(b, style="List Bullet")
     if r.projects:

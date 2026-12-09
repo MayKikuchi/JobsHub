@@ -589,6 +589,12 @@ export function ResumeBuilderDialog({
                         fullWidth
                       />
                     </Stack>
+                    <TextField
+                      label="Promotions (optional)"
+                      value={job.progression}
+                      onChange={(e) => setJob({ progression: e.target.value })}
+                      helperText="Titles you held here, oldest first, e.g. 'Associate SE (Jul 2021) → SE I (Feb 2022) → SE II (Aug 2023)'. Shown next to the location; put your current title in Job title."
+                    />
                     <BulletFields
                       label="Projects / responsibilities"
                       values={job.bullets}

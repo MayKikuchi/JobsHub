@@ -29,7 +29,8 @@ job title, years of experience), saved jobs, one or more resumes (one is the def
   `POST /api/jobs/{id}/documents` takes optional `{"resume_id"}` (default resume otherwise).
   Client: Resumes tab lists cards (preview, edit, make default, delete). **Make Resume** is a stepper
   dialog in the ATS template's section order (Start → Contact → Summary → Experience → Projects →
-  Education → Skills → Review with PDF preview). Template-driven defaults: 3 bullet fields per job,
+  Education → Skills → Review with PDF preview). Jobs have an optional `progression` (promotions, e.g. 'Associate SE (Jul 2021) → SE I (Feb 2022)'),
+  rendered after the location on the job's subtitle line. Template-driven defaults: 3 bullet fields per job,
   2 per project (add/remove allowed). Start blank (contact copied from the default) or copy an existing
   resume. Editing a resume reuses the same dialog. Job page has a "Tailor from" picker (default
   preselected) when there is more than one resume.

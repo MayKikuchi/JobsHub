@@ -11,6 +11,7 @@ export type DraftJob = {
   title: string
   company: string
   location: string
+  progression: string
   start: string
   end: string
   bullets: string[]
@@ -60,6 +61,7 @@ export const emptyJob = (): DraftJob => ({
   title: '',
   company: '',
   location: '',
+  progression: '',
   start: '',
   end: '',
   bullets: pad([], BULLETS_PER_JOB),
@@ -117,7 +119,11 @@ export function draftFromResume(
     links: data.links.map((l) => ({ ...l })),
     summary: data.summary,
     experience: data.experience.length
-      ? data.experience.map((j) => ({ ...j, bullets: pad(j.bullets, BULLETS_PER_JOB) }))
+      ? data.experience.map((j) => ({
+          ...j,
+          progression: j.progression ?? '',
+          bullets: pad(j.bullets, BULLETS_PER_JOB),
+        }))
       : [emptyJob()],
     projects: data.projects.map((p) => ({ ...p, bullets: pad(p.bullets, BULLETS_PER_PROJECT) })),
     education: data.education.length
@@ -154,6 +160,7 @@ export function resumeFromDraft(d: Draft): ResumeData {
         title: j.title.trim(),
         company: j.company.trim(),
         location: j.location.trim(),
+        progression: j.progression.trim(),
         start: j.start.trim(),
         end: j.end.trim(),
         bullets: nonEmpty(j.bullets),
