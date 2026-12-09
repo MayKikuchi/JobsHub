@@ -1,15 +1,18 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -95,17 +98,29 @@ class Job(Base):
 
 
 class MasterResume(Base):
-    """A user's master resume; all their tailored resumes are built from it."""
+    """One of a user's resumes (uploaded or made in the app). Tailored documents are built from
+    one of them: the default unless another is picked. At most one default per user."""
 
     __tablename__ = "master_resume"
+    __table_args__ = (
+        Index(
+            "master_resume_one_default_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("is_default"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100), default="My resume")
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     source_filename: Mapped[str] = mapped_column(String(300), default="")
     source_text: Mapped[str] = mapped_column(Text, default="")
     data: Mapped[dict] = mapped_column(JSONB)  # ResumeData
     # Extra truthful facts the AI may use (projects, skills, achievements not on the resume).
     additional_context: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

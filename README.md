@@ -25,8 +25,9 @@ cd client && npm run dev            # http://localhost:3000
 
 ## Using it to apply
 0. Open http://localhost:3000 → **Create account** (username + password), or **Sign in**.
-1. Profile menu (avatar, top right) → **Resume**: upload your current resume (PDF/DOCX). Check the preview; fix anything in
-   the JSON editor; add extra true facts under "Additional context".
+1. Profile menu (avatar, top right) → **Make Resume** to build one step by step in the ATS-friendly template, or
+   **Resumes** → **Upload resume** (PDF/DOCX). Keep several (e.g. Backend, Full-stack); **Make default** picks
+   the one tailoring uses unless you choose another on the job page. **Edit** fixes anything an upload got wrong.
 2. Save jobs with the Chrome extension (or **Add job**).
 3. On a job's page, click **Generate tailored resume & cover letter**. Review the PDFs and the
    keyword report, edit if needed, then download individual files or the whole folder (.zip).

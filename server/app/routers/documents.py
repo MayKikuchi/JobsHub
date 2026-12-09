@@ -22,7 +22,7 @@ from app.documents import (
 )
 from app.models import DocumentFile, Job, JobDocuments
 from app.resume_schema import CoverLetter, KeywordReport, ResumeData
-from app.routers.resume import get_master
+from app.routers.resumes import get_default_resume, get_resume_or_404
 
 router = APIRouter(prefix="/api/jobs/{job_id}/documents", tags=["documents"])
 
@@ -60,6 +60,10 @@ class JobDocumentsOut(BaseModel):
     notes: str
     files: list[FileInfo]
     updated_at: datetime
+
+
+class GenerateIn(BaseModel):
+    resume_id: int | None = None  # None = the user's default resume
 
 
 class JobDocumentsIn(BaseModel):
@@ -155,12 +159,21 @@ def get_documents(job_id: int, db: DbSession, user: CurrentUser) -> JobDocuments
 
 
 @router.post("", response_model=JobDocumentsOut)
-def generate_documents(job_id: int, db: DbSession, user: CurrentUser) -> JobDocumentsOut:
-    """Tailor the master resume + write a cover letter with Claude, then render all files."""
+def generate_documents(
+    job_id: int, db: DbSession, user: CurrentUser, body: GenerateIn | None = None
+) -> JobDocumentsOut:
+    """Tailor a resume (default unless one is picked) + write a cover letter with Claude, then
+    render all files."""
     job = _job_or_404(db, job_id, user.id)
-    master = get_master(db, user.id)
+    resume_id = body.resume_id if body else None
+    if resume_id is not None:
+        master = get_resume_or_404(db, resume_id, user.id)
+    else:
+        master = get_default_resume(db, user.id)
     if master is None:
-        raise HTTPException(status_code=400, detail="Upload your resume on the Resume page first.")
+        raise HTTPException(
+            status_code=400, detail="Upload or make a resume in Profile & settings first."
+        )
     try:
         tailored = ai.tailor_documents(
             master=ResumeData.model_validate(master.data),

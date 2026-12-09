@@ -82,12 +82,16 @@ export type ResumeData = {
   certifications: string[]
 }
 export type CoverLetter = { greeting: string; paragraphs: string[]; closing: string }
-export type MasterResume = {
-  data: ResumeData
-  additional_context: string
-  source_filename: string
+export type ResumeSummary = {
+  id: number
+  name: string
+  is_default: boolean
+  source_filename: string // '' = made in JobsHub
+  created_at: string
   updated_at: string
 }
+export type Resume = ResumeSummary & { data: ResumeData; additional_context: string }
+export type ResumeInput = { name: string; data: ResumeData; additional_context: string }
 export type DocumentFileInfo = {
   name: string
   download_name: string
@@ -171,30 +175,71 @@ export const api = createApi({
       ],
     }),
 
-    getResume: build.query<MasterResume, void>({
-      query: () => '/resume',
-      providesTags: ['Resume'],
+    // Resumes: a user has several; one is the default that tailoring uses unless another is picked.
+    listResumes: build.query<ResumeSummary[], void>({
+      query: () => '/resumes',
+      providesTags: (resumes) => [
+        { type: 'Resume', id: 'LIST' },
+        ...(resumes ?? []).map((r) => ({ type: 'Resume' as const, id: r.id })),
+      ],
     }),
-    uploadResume: build.mutation<MasterResume, File>({
-      query: (file) => {
+    getResume: build.query<Resume, number>({
+      query: (id) => `/resumes/${id}`,
+      providesTags: (_r, _error, id) => [{ type: 'Resume', id }],
+    }),
+    createResume: build.mutation<Resume, ResumeInput>({
+      query: (body) => ({ url: '/resumes', method: 'POST', body }),
+      invalidatesTags: [{ type: 'Resume', id: 'LIST' }],
+    }),
+    uploadResume: build.mutation<Resume, { file: File; name?: string }>({
+      query: ({ file, name }) => {
         const body = new FormData()
         body.append('file', file)
-        return { url: '/resume/upload', method: 'POST', body }
+        if (name) body.append('name', name)
+        return { url: '/resumes/upload', method: 'POST', body }
       },
+      invalidatesTags: [{ type: 'Resume', id: 'LIST' }],
+    }),
+    updateResume: build.mutation<Resume, { id: number; changes: Partial<ResumeInput> }>({
+      query: ({ id, changes }) => ({ url: `/resumes/${id}`, method: 'PATCH', body: changes }),
+      invalidatesTags: (_r, _error, { id }) => [
+        { type: 'Resume', id },
+        { type: 'Resume', id: 'LIST' },
+      ],
+    }),
+    // Changes the flag on two resumes, so refresh them all.
+    setDefaultResume: build.mutation<Resume, number>({
+      query: (id) => ({ url: `/resumes/${id}/default`, method: 'POST' }),
       invalidatesTags: ['Resume'],
     }),
-    saveResume: build.mutation<MasterResume, { data: ResumeData; additional_context: string }>({
-      query: (body) => ({ url: '/resume', method: 'PUT', body }),
+    deleteResume: build.mutation<void, number>({
+      query: (id) => ({ url: `/resumes/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Resume'],
+    }),
+    // Renders unsaved resume data to a PDF. Returns an object URL (a string, so it can live in
+    // the Redux store); the caller revokes it with URL.revokeObjectURL when done.
+    previewResumePdf: build.mutation<string, ResumeData>({
+      query: (body) => ({
+        url: '/resumes/preview.pdf',
+        method: 'POST',
+        body,
+        responseHandler: async (response) =>
+          response.ok ? URL.createObjectURL(await response.blob()) : response.json(),
+      }),
     }),
 
     getJobDocuments: build.query<JobDocuments, number>({
       query: (jobId) => `/jobs/${jobId}/documents`,
       providesTags: (_docs, _error, jobId) => [{ type: 'JobDocuments', id: jobId }],
     }),
-    generateJobDocuments: build.mutation<JobDocuments, number>({
-      query: (jobId) => ({ url: `/jobs/${jobId}/documents`, method: 'POST' }),
-      invalidatesTags: (_docs, _error, jobId) => [{ type: 'JobDocuments', id: jobId }],
+    // resumeId omitted = tailor from the default resume.
+    generateJobDocuments: build.mutation<JobDocuments, { jobId: number; resumeId?: number }>({
+      query: ({ jobId, resumeId }) => ({
+        url: `/jobs/${jobId}/documents`,
+        method: 'POST',
+        body: resumeId === undefined ? undefined : { resume_id: resumeId },
+      }),
+      invalidatesTags: (_docs, _error, { jobId }) => [{ type: 'JobDocuments', id: jobId }],
     }),
     saveJobDocuments: build.mutation<
       JobDocuments,
@@ -220,19 +265,26 @@ export const {
   useSaveJobMutation,
   useUpdateJobMutation,
   useDeleteJobMutation,
+  useListResumesQuery,
   useGetResumeQuery,
+  useLazyGetResumeQuery,
+  useCreateResumeMutation,
   useUploadResumeMutation,
-  useSaveResumeMutation,
+  useUpdateResumeMutation,
+  useSetDefaultResumeMutation,
+  useDeleteResumeMutation,
+  usePreviewResumePdfMutation,
   useGetJobDocumentsQuery,
   useGenerateJobDocumentsMutation,
   useSaveJobDocumentsMutation,
 } = api
 
-// True when an RTK Query error is an HTTP 404.
+// True when an RTK Query error is an HTTP 401.
 export function isUnauthorizedError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'status' in error && error.status === 401
 }
 
+// True when an RTK Query error is an HTTP 404.
 export function isNotFoundError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'status' in error && error.status === 404
 }
