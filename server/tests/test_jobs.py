@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from fastapi.testclient import TestClient
 
 JOB = {
@@ -90,3 +92,18 @@ def test_save_requires_title_company_url(client: TestClient) -> None:
     for missing in ("title", "company", "url"):
         payload = {k: v for k, v in JOB.items() if k != missing}
         assert client.post("/api/jobs", json=payload).status_code == 422, missing
+
+
+def test_lookup_finds_saved_posting_without_creating(
+    client: TestClient, make_client: Callable[[str], TestClient]
+) -> None:
+    assert client.post("/api/jobs/lookup", json=JOB).json() == {"job": None}
+    assert client.get("/api/jobs").json() == []  # lookup never creates
+
+    saved = save(client)["job"]
+    # The page may read slightly different text; the site's job id still matches.
+    found = client.post("/api/jobs/lookup", json={**JOB, "description": "changed"}).json()
+    assert found["job"]["id"] == saved["id"]
+
+    other = make_client("other")
+    assert other.post("/api/jobs/lookup", json=JOB).json() == {"job": None}  # per user

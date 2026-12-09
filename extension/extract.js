@@ -8,8 +8,11 @@
  *   3. Generic fallback: page heading / title, selected text or main content
  * The popup shows the result in an editable form, so partial extraction is still useful.
  */
+// options.expand (default true): click Google's "Show full description" before reading. The
+// in-page "already saved?" check passes false so the page is never clicked on its own.
 // eslint-disable-next-line no-unused-vars
-async function extractJob() {
+async function extractJob(options = {}) {
+  const expand = options.expand !== false
   const MAX_DESCRIPTION = 50000
   const clean = (s) =>
     (s || '')
@@ -191,7 +194,7 @@ async function extractJob() {
         const expander = [...panel.querySelectorAll('[role="button"], button, span, div')].find(
           (el) => isVisible(el) && /^(show full description|more job highlights)$/i.test(text(el)),
         )
-        if (expander) {
+        if (expand && expander) {
           expander.click()
           await new Promise((resolve) => setTimeout(resolve, 400))
         }

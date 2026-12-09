@@ -78,6 +78,7 @@
                  background: #606c38; color: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
         button:hover { background: #283618; }
         button:disabled { opacity: .7; cursor: wait; }
+        button.saved, button.saved:hover { background: #283618; opacity: 1; cursor: default; }
         .msg { color: #283618; background: #fefae0; border-left: 3px solid #dda15e; padding: 4px 8px; border-radius: 4px; }
         .msg.error { border-left-color: #b3261e; }
         a { color: #606c38; font-weight: 600; cursor: pointer; }
@@ -92,6 +93,33 @@
       msg.classList.toggle('error', isError)
       msg.hidden = false
     }
+
+    // Disabled "already in JobsHub" state, with a link to the saved job.
+    const markSaved = (jobId, message) => {
+      button.disabled = true
+      button.classList.add('saved')
+      button.textContent = '✓ In JobsHub'
+      show(`${message} · <a>Open in JobsHub</a>`)
+      msg.querySelector('a').addEventListener('click', () =>
+        chrome.runtime.sendMessage({ type: 'open-job', jobId }),
+      )
+    }
+
+    // When the button appears, check whether this job is already saved. Failures (signed out,
+    // server off) just leave the normal Save button.
+    ;(async () => {
+      try {
+        const job = await extractJob({ expand: false })
+        if (!job.title || !job.company) return
+        const { readFrom, ...payload } = job // eslint-disable-line no-unused-vars
+        const result = await chrome.runtime.sendMessage({ type: 'lookup-job', job: payload })
+        // Skip if the user moved to another job meanwhile or already clicked Save.
+        if (!wrapper.isConnected || button.disabled) return
+        if (result.ok && result.body && result.body.job) markSaved(result.body.job.id, 'Saved earlier')
+      } catch {
+        // keep the Save button
+      }
+    })()
 
     button.addEventListener('click', async (event) => {
       event.preventDefault()
@@ -109,11 +137,7 @@
         const result = await chrome.runtime.sendMessage({ type: 'save-job', job: payload })
         if (result.ok) {
           const { job: saved, created } = result.body
-          show(`${created ? 'Saved ✓' : 'Already saved'} · <a>Open in JobsHub</a>`)
-          msg.querySelector('a').addEventListener('click', () =>
-            chrome.runtime.sendMessage({ type: 'open-job', jobId: saved.id }),
-          )
-          button.textContent = created ? '✓ Saved' : '✓ In JobsHub'
+          markSaved(saved.id, created ? 'Saved ✓' : 'Already saved')
           return
         }
         if (result.status === 401) {
@@ -132,7 +156,7 @@
       } catch {
         show('There was an error saving this job.', true)
       } finally {
-        if (!button.textContent.startsWith('✓')) {
+        if (!button.classList.contains('saved')) {
           button.disabled = false
           button.textContent = '＋ Save to JobsHub'
         }

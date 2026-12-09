@@ -96,6 +96,10 @@ class JobSaveResult(BaseModel):
     created: bool  # False when this posting was already saved
 
 
+class JobLookupResult(BaseModel):
+    job: JobOut | None  # None when this posting hasn't been saved
+
+
 Username = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_]{3,30}$", to_lower=True)
 ]
