@@ -28,7 +28,7 @@
 \section*{Experience}
 ((* for job in r.experience *))
 \textbf{((( job.title|tex )))}, ((( job.company|tex ))) \hfill ((( job.start|tex )))((* if job.end *)) -- ((( job.end|tex )))((* endif *))
-((* if job.location *))\\\textit{((( job.location|tex )))}((* endif *))\par
+((* if job.location or job.progression *))\\\textit{((( [job.location, job.progression]|select|map('tex')|join(' · ') )))}((* endif *))\par
 ((* if job.bullets *))
 \begin{itemize}
 ((* for b in job.bullets *))  \item ((( b|tex )))

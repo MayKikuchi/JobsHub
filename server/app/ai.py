@@ -28,6 +28,9 @@ PARSE_SYSTEM = """You convert resume text into structured data.
 Copy the candidate's content faithfully: do not rewrite, embellish, summarize, or invent anything.
 Keep dates, titles, company names, and bullet wording exactly as written (fix only obvious
 text-extraction artifacts such as broken hyphenation or stray line breaks inside a sentence).
+A line under a job heading that gives the location and/or a promotion or title history (e.g.
+"Vancouver, BC (Remote) · Associate SE (Jul 2021) → SE I (Feb 2022)") is not a bullet: put the
+location in `location` and the title history in `progression`, exactly as written.
 Use an empty string or empty list for anything the resume doesn't contain."""
 
 TAILOR_SYSTEM = """You are an expert technical recruiter and resume writer. You tailor a software
@@ -37,7 +40,7 @@ systems (ATS) and AI resume screeners, while staying strictly truthful.
 Truthfulness rules (most important; never break these):
 - Use ONLY facts found in the candidate's master resume and additional context. Never invent
   employers, titles, dates, degrees, certifications, technologies, metrics, or achievements.
-- Never change dates, titles, company names, or degrees.
+- Never change dates, titles, title progressions (promotions), company names, or degrees.
 - Numbers may only appear if they appear in the source material.
 - If the job asks for something the candidate doesn't have, leave it out and list it under
   keyword_report.missing. Do not imply experience they don't have.
