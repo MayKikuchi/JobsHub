@@ -734,7 +734,10 @@ export function ResumeBuilderDialog({
         <Button onClick={onClose} sx={{ mr: 'auto' }}>
           Cancel
         </Button>
-        {stepIndex > 0 && <Button onClick={() => goTo(stepIndex - 1)}>Back</Button>}
+        {/* Always shown (disabled on the first step) so the buttons don't shift between steps. */}
+        <Button variant="outlined" disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>
+          Back
+        </Button>
         {step === 'review' ? (
           <Button variant="contained" loading={saving} onClick={save}>
             {editing ? 'Save changes' : 'Save resume'}
