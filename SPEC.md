@@ -136,3 +136,14 @@ Password reset, login rate limiting, job fetching from feeds, deployment, custom
 - Job titles: when fetching jobs, show postings without YOE if the title matches the target
   role family (e.g. "Software Engineer II", "Senior Software Developer").
 - Bundle size: the production JS bundle is ~580 kB (MUI); consider code-splitting routes if it grows.
+
+## To do
+- **Live updates:** when a job is saved (e.g. from the Chrome extension), open JobsHub tabs update
+  without a refresh. Transport not decided yet:
+  - **WebSocket:** two-way. Setup effort is medium: proxy `ws: true`, hand-written
+    reconnect/backoff, and auth checked during the handshake.
+  - **Server-Sent Events:** one-way, server → browser. Setup effort is low: plain HTTP,
+    `EventSource` reconnects on its own, and the cookie auth already works.
+
+  The client would invalidate the RTK Query `Job` LIST tag when an event arrives. Events must be
+  scoped to the user.
