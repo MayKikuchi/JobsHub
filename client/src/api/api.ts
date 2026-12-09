@@ -56,6 +56,7 @@ export type Experience = {
   company: string
   title: string
   location: string
+  progression: string // promotions within the job, e.g. 'Associate SE (Jul 2021) → SE I (Feb 2022)'
   start: string
   end: string
   bullets: string[]
