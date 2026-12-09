@@ -81,7 +81,11 @@ function ResumeCard({ resume }: { resume: ResumeSummary }) {
         </Stack>
         <Typography variant="body2" color="text.secondary">
           {resume.source_filename ? `Uploaded from ${resume.source_filename}` : 'Made in JobsHub'} ·
-          updated {new Date(resume.updated_at).toLocaleDateString()}
+          updated{' '}
+          {new Date(resume.updated_at).toLocaleString(undefined, {
+            dateStyle: 'short',
+            timeStyle: 'short',
+          })}
         </Typography>
       </CardContent>
       <CardActions sx={{ flexWrap: 'wrap' }}>
