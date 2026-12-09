@@ -210,3 +210,10 @@ export function stepProblems(step: StepId, d: Draft): string[] {
   }
   return problems
 }
+
+// Drag-to-reorder: the index under the pointer. Each item owns the space down to its bottom edge
+// (including the gap above it), so moving up one only needs the pointer over the item above.
+export function dropTargetIndex(pointerY: number, bottoms: number[]): number {
+  const i = bottoms.findIndex((bottom) => pointerY < bottom)
+  return i === -1 ? bottoms.length - 1 : i
+}
