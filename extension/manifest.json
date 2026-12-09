@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JobsHub Saver",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Save the job posting you're viewing (Google Jobs, LinkedIn, Indeed, any site) to your local JobsHub.",
   "action": {
     "default_title": "Save job to JobsHub",

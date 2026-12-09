@@ -14,6 +14,22 @@
         : null
   if (!site) return
 
+  // After the extension is reloaded or updated, this copy of the script is orphaned: it can't
+  // message the extension any more until the page is refreshed.
+  const extensionGone = () => !(chrome.runtime && chrome.runtime.id)
+  const REFRESH_MSG = 'JobsHub was updated. Refresh this page, then try again.'
+
+  // A readable reason from the server's error (e.g. a 422 validation error).
+  const serverReason = (result) => {
+    const detail = result.body && result.body.detail
+    if (typeof detail === 'string') return detail
+    if (Array.isArray(detail) && detail[0]) {
+      const field = (detail[0].loc || []).slice(-1)[0]
+      return `${field ? `${field}: ` : ''}${detail[0].msg}`
+    }
+    return `HTTP ${result.status}`
+  }
+
   const isVisible = (el) => !!el && el.getClientRects().length > 0
   const text = (el) => (el ? (el.innerText || el.textContent || '').trim() : '')
   const firstVisible = (selectors) => {
@@ -124,6 +140,10 @@
     button.addEventListener('click', async (event) => {
       event.preventDefault()
       event.stopPropagation() // don't trigger the site's own card click handlers
+      if (extensionGone()) {
+        show(REFRESH_MSG, true)
+        return
+      }
       button.disabled = true
       button.textContent = 'Saving…'
       msg.hidden = true
@@ -150,11 +170,16 @@
         show(
           result.status === 0
             ? 'JobsHub isn’t running (localhost:1989).'
-            : 'There was an error saving this job.',
+            : `Couldn’t save this job (${serverReason(result)}).`,
           true,
         )
-      } catch {
-        show('There was an error saving this job.', true)
+      } catch (error) {
+        show(
+          extensionGone() || /context invalidated/i.test(String(error))
+            ? REFRESH_MSG
+            : `Couldn’t save this job (${String(error && error.message ? error.message : error)}).`,
+          true,
+        )
       } finally {
         if (!button.classList.contains('saved')) {
           button.disabled = false

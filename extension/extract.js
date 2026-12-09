@@ -246,6 +246,12 @@ async function extractJob(options = {}) {
     selection.length > 50 ? 'selected text' : 'page text',
   )
 
+  // Stay within the server's limits so a long page title or location never blocks a save.
+  job.title = job.title.slice(0, 300)
+  job.company = job.company.slice(0, 300)
+  job.location = job.location.slice(0, 300)
+  job.url = job.url.slice(0, 4000)
+  if (job.external_id) job.external_id = String(job.external_id).slice(0, 300)
   job.description = job.description.slice(0, MAX_DESCRIPTION)
   return job
 }

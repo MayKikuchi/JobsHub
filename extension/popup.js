@@ -106,7 +106,16 @@ $('form').addEventListener('submit', async (event) => {
       return
     }
     if (result.status === 0) throw new TypeError('offline')
-    if (!result.ok) throw new Error(`HTTP ${result.status}`)
+    if (!result.ok) {
+      const detail = result.body && result.body.detail
+      const reason =
+        typeof detail === 'string'
+          ? detail
+          : Array.isArray(detail) && detail[0]
+            ? `${(detail[0].loc || []).slice(-1)[0]}: ${detail[0].msg}`
+            : `HTTP ${result.status}`
+      throw new Error(reason)
+    }
     const { job, created } = result.body
     showResult(
       `${created ? 'Saved ✓' : 'Already saved.'} <a href="#" id="open">Open in JobsHub</a>`,
@@ -121,7 +130,7 @@ $('form').addEventListener('submit', async (event) => {
     showResult(
       offline
         ? 'Couldn’t reach JobsHub at localhost:1989. Is the server running?'
-        : 'There was an error saving this job.',
+        : `Couldn’t save this job (${escapeHtml(error.message || String(error))}).`,
       true,
     )
     $('save').disabled = false
